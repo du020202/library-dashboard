@@ -2685,7 +2685,8 @@ window.LibUI = { mount: function(DATA, OV){
     try{ document.documentElement.setAttribute('data-noset', edit ? '0' : '1'); }catch(e){}
     var w = $('welcome');
     if(w){
-      if(nm){ w.textContent = nm + '님, 오늘도 반가워요 👋'; w.hidden = false; }
+      var kid = !!(info && (info.role === 'child' || info.settings === false));
+      if(nm){ w.textContent = kid ? (nm + ', 반가워요! 🌱') : (nm + ' 님, 환영합니다 👋'); w.hidden = false; }
       else { w.textContent = ''; w.hidden = true; }
     }
     var sb = $('syncBtn'); if(sb) sb.style.display = edit ? '' : 'none';
