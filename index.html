@@ -890,17 +890,41 @@ window.LibUI = { mount: function(DATA, OV){
     var s = String(t==null?'':t).replace(/^\([^)]*\)\s*/,'').replace(/^\[[^\]]*\]\s*/,'');
     return s.length > 18 ? s.slice(0,18) + '…' : s;
   }
+  function pad2(n){ return ('0' + n).slice(-2); }
+  function normYmd(s){
+    var m = String(s == null ? '' : s).match(/(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})/);
+    if(m) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+    return String(s == null ? '' : s);
+  }
+  /* 수령기한 — until 필드, 없으면 메모의 '예약만기(일) · 상호대차만기(일) · 수령기한' 날짜.
+     도서관 사이트는 2026.12.04 처럼 점을 쓰기도 하고 메모에는 2026-12-04 로 적기도 해서 둘 다 읽는다. */
   function untilOf(x){
-    if(x && x.until) return x.until;
+    if(x && x.until) return normYmd(x.until);
     var n = String((x && x.note) || '');
-    var m = n.match(/예약만기\s*(\d{4})-(\d{2})-(\d{2})/);
-    if(m) return m[1] + '-' + m[2] + '-' + m[3];
+    var m = n.match(/(?:만기(?:일)?|수령\s*기한)\s*[:：]?\s*(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})/);
+    if(m) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
     m = n.match(/(\d{1,2})\/(\d{1,2})\s*까지/);      /* '11/28까지 대출' 같은 문구 */
     if(m){
       var y = today().getFullYear();
-      return y + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+      return y + '-' + pad2(m[1]) + '-' + pad2(m[2]);
     }
     return '';
+  }
+  /* 예약 도착 판정 — 데이터에 arrived 가 없어도 메모의 '도착'·'예약만기' 로 잡는다(11-30 하남 도서 누락 재발 방지).
+     arrived:false 를 명시한 항목과 '아직 도착 전' 이라고 적은 항목은 도착 전으로 둔다. */
+  function arrivedOf(r){
+    if(!r) return false;
+    if(r.arrived === false) return false;
+    if(r.arrived) return true;
+    var n = String(r.note || '');
+    if(/도착\s*전/.test(n.replace(/\s+/g, ' '))) return false;
+    return /도착|만기/.test(n);
+  }
+  /* 기한 날짜가 메모에 없을 때 카드에 쓸 문구 */
+  function deadlineHint(note){
+    var m = String(note || '').match(/도착\s*후\s*(\d+)\s*일/);
+    if(m) return '도착 후 ' + m[1] + '일 내';
+    return '만기 확인';
   }
   function whenLabel(due){
     var n = days(due);
@@ -914,7 +938,7 @@ window.LibUI = { mount: function(DATA, OV){
   function pickupItems(){
     var out = [];
     (DATA.reserves||[]).forEach(function(r){
-      if(r.arrived){
+      if(arrivedOf(r)){
         out.push({t:r.t, who:r.who, lib:r.lib, until:untilOf(r), kind:'예약', tag:'도착', note:r.note||''});
       }
     });
@@ -1338,7 +1362,7 @@ window.LibUI = { mount: function(DATA, OV){
     pk.forEach(function(p){
       list += '<div class="tl-row"><div class="tl-t">' + esc(p.t) + '</div>' +
         '<div class="tl-m">' + esc(p.kind) + ' ' + esc(p.tag) + ' · ' + esc(p.who) + ' · ' +
-        esc(p.until ? md(p.until) + '까지' : '만기 확인') + '</div></div>';
+        esc(p.until ? md(p.until) + '까지' : deadlineHint(p.note)) + '</div></div>';
     });
     av.forEach(function(a){
       var q = qtyOf(a);
@@ -1642,7 +1666,7 @@ window.LibUI = { mount: function(DATA, OV){
       h += pick.length ? '<div class="cardgrid">' + pick.map(function(p){
         var un = untilOf(p);
         var top = libPill(p.lib) + '<span class="dday ' + (un ? ddayClass(days(un)) : 'warn') + '">' + esc(p.kind) + ' ' + esc(p.tag) + '</span>' +
-          (un ? '<span class="tiny">' + mdw(un) + '까지</span>' : '<span class="tiny">만기 확인</span>');
+          (un ? '<span class="tiny">' + mdw(un) + '까지</span>' : '<span class="tiny">' + esc(deadlineHint(p.note)) + '</span>');
         return rowCard(p.t, top, '<b>' + esc(p.who) + '</b>' + (p.note ? ' · ' + noteHtml(p.note) : ''));
       }).join('') + '</div>' : '<div class="empty">지금 수령 대기 중인 책이 없습니다</div>';
     }
@@ -1666,7 +1690,7 @@ window.LibUI = { mount: function(DATA, OV){
         if(r.since) extra.push(md(r.since) + ' 신청');
         if(untilOf(r)) extra.push('예약만기 ' + md(untilOf(r)));
         var top = libPill(r.lib) + '<span class="dday ok">' + r.rank + '순위</span>';
-        if(r.arrived) top += '<span class="dday hot">도착</span>';
+        if(arrivedOf(r)) top += '<span class="dday hot">도착</span>';
         return rowCard(
           r.t,
           top,
