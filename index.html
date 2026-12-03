@@ -155,9 +155,11 @@
   .bn-more{font-family:inherit;font-size:0.8rem;font-weight:800;color:var(--bnAcc);cursor:pointer;white-space:nowrap;
     background:none;border:0;padding:0.1rem 0.15rem}
   .bn-main{display:flex;align-items:flex-end;justify-content:space-between;gap:0.6rem;margin-top:0.55rem;position:relative}
-  .bn-title{font-size:1.28rem;font-weight:900;line-height:1.32;color:var(--bnInk);letter-spacing:-.04em}
+  .bn-title{font-size:1.28rem;font-weight:900;line-height:1.32;color:var(--bnInk);letter-spacing:-.04em;
+    word-break:keep-all;overflow-wrap:break-word}
   .bn-title b{font-size:1.42rem}
-  .bn-sub{margin-top:0.3rem;font-size:0.86rem;font-weight:700;color:var(--bnSub);line-height:1.4}
+  .bn-sub{margin-top:0.3rem;font-size:0.86rem;font-weight:700;color:var(--bnSub);line-height:1.4;
+    word-break:keep-all;overflow-wrap:break-word}
   .bn-sub b{color:var(--bnAcc)}
   .bn-num{display:flex;flex-direction:column;align-items:flex-end;align-self:center;line-height:1;flex:0 0 auto;
     background:none;border:0;padding:0;font-family:inherit;cursor:pointer;border-radius:0.8rem}
@@ -958,6 +960,24 @@ window.LibUI = { mount: function(DATA, OV){
   }
   function pickupByLib(lib){ return pickupItems().filter(function(p){ return p.lib === lib; }); }
   function pickupByLibWho(lib, who){ return pickupItems().filter(function(p){ return p.lib === lib && p.who === who; }); }
+  /* 수령 대기를 도서관별로 묶는다 — '위례에서 받을 책'처럼 성남·하남을 뭉뚱그리지 않고
+     '하남위례에서 받을 책 3권' / '성남위례 2권 · 하남위례 1권' 으로 어느 도서관인지 보이게 한다. */
+  function pickupLibGroups(list){
+    var src = list || pickupItems(), m = {}, order = [];
+    src.forEach(function(p){
+      var k = p.lib || '';
+      if(!m[k]){ m[k] = 0; order.push(k); }
+      m[k]++;
+    });
+    order.sort(function(a, b){
+      var ia = LIBS.indexOf(a), ib = LIBS.indexOf(b);
+      if(ia < 0) ia = 99;
+      if(ib < 0) ib = 99;
+      return ia - ib;
+    });
+    return order.map(function(k){ return {lib: k, n: m[k]}; });
+  }
+  function libName(lib){ return esc(lib || '위례 도서관'); }
   function qtyOf(x){ return (x && x.qty) ? x.qty : 1; }
   function availByLib(lib){ return (DATA.available||[]).filter(function(x){ return x.lib === lib && !isTodoHidden(x.t); }); }
   function availQty(lib){ return availByLib(lib).reduce(function(a,x){ return a + qtyOf(x); }, 0); }
@@ -1194,15 +1214,22 @@ window.LibUI = { mount: function(DATA, OV){
     var overdue = DATA.overdue || 0;
     var title, big, unit, sub, em;
     if(pick.length){
-      title = '위례에서 받을 책<br><b>' + pick.length + '권</b>이 기다려요';
+      /* 한 곳뿐이면 '하남위례에서 받을 책 3권', 섞여 있으면 도서관별 권수를 한 줄로 */
+      var groups = pickupLibGroups(pick);
+      if(groups.length === 1){
+        title = libName(groups[0].lib) + '에서 받을 책<br><b>' + pick.length + '권</b>이 기다려요';
+      } else {
+        title = groups.map(function(g){ return libName(g.lib) + ' <b>' + g.n + '권</b>'; }).join(' · ') +
+                '<br>받을 책이 기다려요';
+      }
       big = pick.length; unit = '권'; em = '수령 대기';
-      sub = pick[0].until
-        ? '가장 급한 건 <b>' + esc(short(pick[0].t)) + '</b> · ' + whenLabel(pick[0].until)
-        : '가장 급한 건 <b>' + esc(short(pick[0].t)) + '</b> · 예약만기 확인';
+      sub = '가장 급한 건 <b>' + esc(short(pick[0].t)) + '</b> · ' + libName(pick[0].lib) + ' · ' +
+            (pick[0].until ? whenLabel(pick[0].until) : '예약만기 확인');
     } else if(due.length){
       title = '이번 주에 돌려줄 책<br><b>' + due.length + '권</b>이 있어요';
       big = due.length; unit = '권'; em = '반납 예정';
-      sub = '가장 급한 건 <b>' + esc(short(due[0].l.t)) + '</b> · ' + ddayLabel(due[0].n) + ' (' + md(due[0].l.due) + ')';
+      sub = '가장 급한 건 <b>' + esc(short(due[0].l.t)) + '</b> · ' + libName(due[0].l.lib) + ' · ' +
+            ddayLabel(due[0].n) + ' (' + md(due[0].l.due) + ')';
     } else {
       title = '이번 주는<br><b>급한 일이 없어요</b>';
       big = 0; unit = '권'; em = '수령 대기';
@@ -1504,7 +1531,7 @@ window.LibUI = { mount: function(DATA, OV){
       list.forEach(function(x){
         h += '<div class="ev"><span class="ev-tag ' + x.cls + '">' + x.type + '</span>' +
           '<span class="ev-t">' + esc(x.t) + '</span>' +
-          '<span class="ev-m">' + esc(x.who) + ' · ' + esc(libShort(x.lib)) + '</span></div>';
+          '<span class="ev-m">' + esc(x.who) + (x.lib ? ' · ' + esc(x.lib) : '') + '</span></div>';
       });
     } else {
       h += '<div class="calday-empty">' +
@@ -1661,8 +1688,12 @@ window.LibUI = { mount: function(DATA, OV){
     }
     if(lk === 'pickup'){
       var pick = pickupItems().filter(match);
+      var pgroups = pickupLibGroups(pick);
+      var phint = '데스크에서 받기';
+      if(pgroups.length === 1) phint = libName(pgroups[0].lib) + ' · 데스크에서 받기';
+      else if(pgroups.length > 1) phint = pgroups.map(function(g){ return libName(g.lib) + ' ' + g.n; }).join(' · ') + ' · 도서관별 데스크';
       h += '<div class="sec" id="sec-pickup"><h2>수령 대기</h2><span class="n">' + pick.length + '</span>' +
-        '<span class="hint">도착했어요 · 데스크에서 받기</span></div>';
+        '<span class="hint">' + phint + '</span></div>';
       h += pick.length ? '<div class="cardgrid">' + pick.map(function(p){
         var un = untilOf(p);
         var top = libPill(p.lib) + '<span class="dday ' + (un ? ddayClass(days(un)) : 'warn') + '">' + esc(p.kind) + ' ' + esc(p.tag) + '</span>' +
