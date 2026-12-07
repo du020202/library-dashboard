@@ -721,6 +721,20 @@
   html[data-noset="1"] #adSave,
   html[data-noset="1"] #adCancel{display:none!important}
   html[data-noset="1"] .bkbtns:empty{display:none}
+
+  /* ---------- GitHub 토큰 입력란 눈(보기/숨기기) 토글 ---------- */
+  .patwrap{position:relative;display:block}
+  .patwrap .patinput{width:100%;padding-right:3rem}
+  .pateye{position:absolute;right:.25rem;top:50%;transform:translateY(-50%);width:2.1rem;height:2.1rem;padding:0;
+    display:grid;place-items:center;border:0;border-radius:.55rem;background:transparent;color:var(--muted);
+    cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .pateye:hover{background:rgba(140,160,190,.16);color:var(--fg)}
+  .pateye[data-shown="1"]{color:var(--accent)}
+  .pateye:focus-visible{outline:2px solid var(--accent);outline-offset:1px;color:var(--fg)}
+  .pateye svg{width:1.15rem;height:1.15rem;display:block;pointer-events:none}
+  .pateye .eye-hide{display:none}
+  .pateye[data-shown="1"] .eye-on{display:none}
+  .pateye[data-shown="1"] .eye-hide{display:block}
 </style>
 </head>
 <body>
@@ -750,8 +764,11 @@
       GitHub 토큰을 한 번만 등록하세요.</p>
     <div class="syncstate" id="syncState">—</div>
     <label class="fldlbl" for="patInput">GitHub Fine-grained PAT</label>
-    <input id="patInput" class="patinput" type="password" autocomplete="off" spellcheck="false"
-           placeholder="github_pat_...">
+    <div class="patwrap">
+      <input id="patInput" class="patinput" type="password" autocomplete="off" spellcheck="false"
+             placeholder="github_pat_...">
+      <button type="button" class="pateye" id="patEye" aria-label="토큰 보기" aria-pressed="false" title="토큰 보기"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1 12s3.5-6.6 9.9-6.6S21.9 12 21.9 12s-3.5 6.6-9.9 6.6S2.1 12 2.1 12Z"/><circle cx="12" cy="12" r="3.1"/></svg><svg class="eye-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1 12s3.5-6.6 9.9-6.6c1.7 0 3.1.5 4.4 1.2M21.9 12s-3.5 6.6-9.9 6.6c-1.7 0-3.1-.5-4.4-1.2"/><path d="M9.7 9.7a3.2 3.2 0 0 0 4.6 4.6"/><path d="M3.4 3.4l17.2 17.2"/></svg></button>
+    </div>
     <div class="sheetrow"><button id="patSave" class="lockbtn small">토큰 저장</button>
       <button id="patClear" class="ghostbtn">토큰 삭제</button></div>
     <p class="sheethint">저장소 <b>du020202/library-dashboard</b> 하나에만,
@@ -3009,6 +3026,7 @@ window.LibUI = { mount: function(DATA, OV){
     s.classList.add('on');
     var pat = getPat();
     $('patInput').value = '';
+    resetPatEye();
     if(pat){
       syncState('토큰 등록됨 · 이 기기에서 자동 저장 켜짐');
     } else {
@@ -3018,6 +3036,19 @@ window.LibUI = { mount: function(DATA, OV){
     if(ov && ov.dirty) syncState('아직 못 올린 변경이 이 기기에 있습니다. 토큰을 등록하거나 「지금 저장」을 누르세요.', true);
   }
   function closeSheet(){ var s = $('sheet'); if(s) s.classList.remove('on'); }
+
+  /* GitHub 토큰 입력란 — 눈 아이콘으로 가리기 ↔ 보기 */
+  function setPatEye(shown){
+    var inp = $('patInput'), btn = $('patEye');
+    if(!inp || !btn) return;
+    shown = !!shown;
+    inp.type = shown ? 'text' : 'password';
+    btn.setAttribute('data-shown', shown ? '1' : '0');
+    btn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+    btn.setAttribute('aria-label', shown ? '토큰 가리기' : '토큰 보기');
+    btn.setAttribute('title', shown ? '토큰 가리기' : '토큰 보기');
+  }
+  function resetPatEye(){ setPatEye(false); }
 
   /* ---------- 이벤트 ---------- */
   function wire(){
@@ -3045,6 +3076,8 @@ window.LibUI = { mount: function(DATA, OV){
     for(var i = 0; i < cl.length; i++) cl[i].addEventListener('click', closeSheet);
     var sc = $('sheetClose');
     if(sc) sc.addEventListener('click', closeSheet);
+    var pe = $('patEye');
+    if(pe) pe.addEventListener('click', function(){ setPatEye($('patInput').type === 'password'); });
     var ps = $('patSave');
     if(ps) ps.addEventListener('click', savePat);
     var pc = $('patClear');
@@ -3074,6 +3107,7 @@ window.LibUI = { mount: function(DATA, OV){
         if(r.status === 403) throw new Error('권한이 부족합니다 — Contents: Read and write 필요');
         if(r.status !== 200 && r.status !== 404) throw new Error('HTTP ' + r.status);
         $('patInput').value = '';
+        resetPatEye();
         syncState('토큰 확인됨 ✓ 이제 누르는 즉시 GitHub에 영구 저장됩니다');
         say('동기화 토큰 등록 완료 ✓');
         var ov = readLocalOv();
