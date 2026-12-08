@@ -454,6 +454,38 @@
     border:1px dashed var(--line2);background:transparent;color:var(--muted);font-size:0.88rem;
     font-weight:800;font-family:inherit;cursor:pointer;min-height:2.8rem}
 
+  /* ---------------- 카드 핵심정보 태그 · 📜 로그 탭 (2026-12-08) ---------------- */
+  .mini{display:inline-block;font-size:0.7rem;font-weight:800;color:var(--chipInfoFg);background:var(--chipInfoBg);
+    border-radius:999px;padding:0.04rem 0.4rem;white-space:nowrap;letter-spacing:0}
+  .wtag{display:inline-block;font-size:0.7rem;font-weight:800;color:var(--tagAmberFg);background:var(--tagAmberBg);
+    border-radius:999px;padding:0.04rem 0.4rem;white-space:nowrap;letter-spacing:0;margin-left:0.2rem}
+  .wtag.hot{color:var(--tagRedFg);background:var(--tagRedBg)}
+  .row .ss .wtag:first-child{margin-left:0}
+  .lgday{display:flex;align-items:center;gap:0.4rem;margin:0.85rem 0 0.3rem;padding:0 0.15rem;
+    font-size:0.82rem;font-weight:900;color:var(--muted)}
+  .lgday .n{font-size:0.72rem;font-weight:800;color:var(--muted2);background:var(--card2);border:1px solid var(--line);
+    border-radius:999px;padding:0.02rem 0.4rem}
+  .lgday:after{content:"";flex:1;height:1px;background:var(--line2)}
+  details.lg{background:var(--card);border-radius:0.9rem;box-shadow:var(--sh);margin-bottom:0.4rem;overflow:hidden}
+  details.lg>summary{display:block;padding:0.6rem 0.8rem 0.62rem;cursor:pointer;list-style:none;
+    -webkit-tap-highlight-color:transparent;min-width:0}
+  details.lg>summary::-webkit-details-marker{display:none}
+  details.lg[open]>summary{border-bottom:1px dashed var(--line2)}
+  .lg-top{display:flex;align-items:center;gap:0.26rem;flex-wrap:wrap;margin-bottom:0.24rem}
+  .lg-top .tm{margin-left:auto;font-size:0.72rem;font-weight:800;color:var(--muted2);white-space:nowrap}
+  .lgkind{font-size:0.7rem;font-weight:900;padding:0.1rem 0.42rem;border-radius:0.4rem;white-space:nowrap}
+  .lgkind.k1{background:var(--chipInfoBg);color:var(--chipInfoFg)}
+  .lgkind.k2{background:var(--tagMintBg);color:var(--tagMintFg)}
+  .lgkind.k3{background:var(--tagAmberBg);color:var(--tagAmberFg)}
+  .lgkind.k4{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+  .lg-t{font-size:0.93rem;font-weight:800;line-height:1.4;letter-spacing:-.01em;overflow-wrap:anywhere}
+  .lg-m{font-size:0.76rem;color:var(--muted);font-weight:700;margin-top:0.18rem;line-height:1.45;overflow-wrap:anywhere}
+  .lg-m b{color:var(--fg);font-weight:800}
+  .lg-body{padding:0.55rem 0.8rem 0.7rem;font-size:0.8rem;color:var(--muted);line-height:1.6;
+    overflow-wrap:anywhere;background:var(--card2)}
+  .lg-body b{color:var(--fg);font-weight:800}
+  .lg-body .lgx{font-size:0.74rem;font-weight:800;color:var(--muted2);margin-bottom:0.35rem}
+
   /* ---------------- 필터 · 검색 ---------------- */
   .filters{position:sticky;top:0;z-index:20;background:var(--bg);
     margin:0 -0.85rem 0.3rem;padding:0.3rem 0.85rem 0.45rem}
@@ -605,17 +637,19 @@
   .sbtn.rd{background:var(--card2);color:var(--fg);border-color:var(--line);font-weight:900}
   .sbtn.rd.done{background:var(--okBg);color:var(--okFg);border-color:var(--okBg)}
 
-  /* ---------------- 하단 5탭 바 ---------------- */
+  /* ---------------- 하단 6탭 바 (2026-12-08 '로그' 추가) ---------------- */
   .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:60;
     width:100%;max-width:calc(560px * var(--z));
     background:var(--card);border-top:1px solid var(--line2);
-    display:grid;grid-template-columns:repeat(5,1fr);gap:0.1rem;
-    padding:0.42rem 0.3rem calc(0.42rem + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0.04rem;
+    padding:0.42rem 0.16rem calc(0.42rem + env(safe-area-inset-bottom));
     box-shadow:0 -6px 18px rgba(16,24,40,.07)}
   .tb{display:flex;flex-direction:column;align-items:center;gap:0.08rem;background:none;border:0;
-    padding:0.15rem 0;font-family:inherit;font-size:0.72rem;font-weight:800;color:var(--muted2);cursor:pointer;
-    min-height:2.6rem;justify-content:center;line-height:1.15}
-  .tb .ic{font-size:1.2rem;line-height:1.05}
+    padding:0.15rem 0;font-family:inherit;font-size:0.64rem;font-weight:800;color:var(--muted2);cursor:pointer;
+    min-height:2.6rem;justify-content:center;line-height:1.15;letter-spacing:-.02em;min-width:0;overflow:hidden}
+  /* 360px 에서도 '대출·예약'이 잘리지 않게 라벨은 한 줄 고정 + 넘칠 때만 살짝 줄인다 */
+  .tb>span:last-child{display:block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip}
+  .tb .ic{font-size:1.16rem;line-height:1.05}
   .tb.on{color:var(--accent)}
   .tb.on .ic{filter:drop-shadow(0 3px 6px rgba(16,185,129,.35))}
 
@@ -660,11 +694,15 @@
     #kpi .banner{margin-top:0.2rem}
     /* 탭 바는 PC 에서 위쪽 가로 메뉴로 */
     .tabbar{top:0;bottom:auto;left:50%;transform:translateX(-50%);width:100%;max-width:1080px;
-      grid-template-columns:repeat(5,minmax(0,1fr));gap:0.3rem;
+      grid-template-columns:repeat(6,minmax(0,1fr));gap:0.3rem;
       padding:0.3rem 0.8rem;border-top:0;border-bottom:1px solid var(--line2);border-radius:0;
       box-shadow:0 6px 18px rgba(16,24,40,.06)}
-    .tb{flex-direction:row;gap:0.35rem;min-height:2.4rem;font-size:0.86rem}
+    .tb{flex-direction:row;gap:0.35rem;min-height:2.4rem;font-size:0.86rem;letter-spacing:0}
     .tb .ic{font-size:1rem}
+    /* 로그는 PC 에서 2열로 */
+    #lglist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;align-items:start}
+    #lglist .lgday{grid-column:1/-1;margin-top:0.35rem}
+    #lglist details.lg{margin-bottom:0}
     .toast{bottom:1.6rem}
   }
 
@@ -1112,6 +1150,60 @@ window.LibUI = { mount: function(DATA, OV){
     return null;
   }
 
+  /* ── 카드에 쓰는 짧은 상태 표기 (2026-12-08 두영 님 요청: 카드는 핵심만) ──
+     긴 작업 메모는 카드에서 빼고 '로그' 탭(DATA.logs)으로 보낸다. */
+  function tagsHtml(tags){
+    if(!tags || !tags.length) return '';
+    return tags.map(function(t){
+      var hot = /중복|연체|정지|불가|취소|자관소장/.test(t);
+      return '<span class="wtag' + (hot ? ' hot' : '') + '">' + esc(t) + '</span>';
+    }).join('');
+  }
+  /* 대출 중 — 도서관 · D-day · 12/18 (금) 반납 · [상호대차] / 계정 · 12/04 대출 · 연기 0회 */
+  function loanTop(l){
+    var n = days(l.due);
+    return libPill(l.lib) +
+      '<span class="dday ' + ddayClass(n) + '">' + ddayLabel(n) + '</span>' +
+      '<span class="tiny">' + mdw(l.due) + ' 반납</span>' +
+      (l.hold ? '<span class="mini">상호대차</span>' : '');
+  }
+  function loanMeta(l){
+    var bits = ['<b>' + esc(l.who) + '</b>'];
+    if(l.loan) bits.push(md(l.loan) + ' 대출');
+    if(l.ext) bits.push(esc(l.ext));
+    return bits.join(' · ') + tagsHtml(l.tags);
+  }
+  /* 예약 — 도서관 · 도착/예약중 · 12/12까지 / 계정 · 1번째 / 5명 · 반납예정 12/22 */
+  function reserveTop(r){
+    var un = untilOf(r);
+    var h = libPill(r.lib) +
+      (arrivedOf(r) ? '<span class="dday hot">도착</span>' : '<span class="dday ok">예약중</span>');
+    if(arrivedOf(r) && un) h += '<span class="tiny">' + mdw(un) + '까지</span>';
+    return h;
+  }
+  function reserveMeta(r){
+    var bits = ['<b>' + esc(r.who) + '</b>'], q = [];
+    if(r.rank) q.push(r.rank + '번째');
+    if(r.queue) q.push(r.queue + '명');
+    if(q.length) bits.push(q.join(' / '));
+    if(!arrivedOf(r) && r.ret) bits.push('반납예정 ' + md(r.ret));
+    return bits.join(' · ') + tagsHtml(r.tags);
+  }
+  /* 상호대차 — 도서관 · 요청중/발송/입수 · 12/10까지 / 계정 · 구미도서관 → 위례도서관 · 12/3 신청 */
+  function holdTop(x){
+    var un = untilOf(x);
+    var tone = x.status === '입수' ? 'hot' : (x.status === '요청거절' ? 'ok' : 'warn');
+    var h = libPill(x.lib) + '<span class="dday ' + tone + '">' + esc(x.status) + '</span>';
+    if(x.status === '입수' && un) h += '<span class="tiny">' + mdw(un) + '까지</span>';
+    return h;
+  }
+  function holdMeta(x){
+    var bits = ['<b>' + esc(x.who) + '</b>'];
+    if(x.from && x.to) bits.push(esc(x.from) + ' → ' + esc(x.to));
+    if(x.since) bits.push(md(x.since) + ' 신청');
+    return bits.join(' · ') + tagsHtml(x.tags);
+  }
+
   /* 카드 한 장 = 뱃지 줄 → 큰 제목 → 계정·설명 → 메모 */
   function rowCard(t, top, meta, note, right){
     var h = '<div class="row">';
@@ -1147,10 +1239,12 @@ window.LibUI = { mount: function(DATA, OV){
     {id:'loans', ic:'📗', label:'대출·예약'},
     {id:'series', ic:'📚', label:'시리즈'},
     {id:'recs', ic:'⭐', label:'추천'},
-    {id:'newb', ic:'🆕', label:'신간'}
+    {id:'newb', ic:'🆕', label:'신간'},
+    {id:'logs', ic:'📜', label:'로그'}
   ];
   var state = {tab:'todo', by:'lib', lib:'전체', who:'전체', loanKind:'all', sfilter:'전체', q:'', limit:24,
-               addOpen:false, selMode:false, sel:{}, calWeek:0, calSel:'', tileOpen:null, bkFilter:'all'};
+               addOpen:false, selMode:false, sel:{}, calWeek:0, calSel:'', tileOpen:null, bkFilter:'all',
+               lgf:'전체', lgq:''};
 
   /* ---------------- 직접 추가·제외 (localStorage 유지) ---------------- */
   var CUSTOM_KEY = 'libdash-custom-series';
@@ -1691,25 +1785,21 @@ window.LibUI = { mount: function(DATA, OV){
     var h = '<div class="sec"><h2>상호대차 진행</h2><span class="n">' + list.length + '</span>' +
       '<span class="hint">입수 후 3일 내 대출</span></div>';
     h += list.length ? '<div class="grid3">' + list.map(function(x){
-      return rowCard(
-        x.t,
-        libPill(x.lib) + '<span class="dday warn">' + esc(x.status) + '</span>',
-        '<b>' + esc(x.who) + '</b> · ' + esc(x.from) + ' → ' + esc(x.to),
-        x.status + ' · ' + md(x.since) + ' 신청' + (x.note ? ' · ' + x.note : '')
-      );
+      return rowCard(x.t, holdTop(x), holdMeta(x));
     }).join('') + '</div>' : '<div class="empty">진행 중인 상호대차가 없습니다</div>';
     return h;
   }
   function simpleRows(list, withEx){
+    /* 2026-12-08: 긴 확인 메모는 카드에서 빼고 로그 탭으로 옮겼다 — 카드는 도서관·순위·출간 배지와 제목만 */
     return list.map(function(x){
-      var top = x.lib ? libPill(x.lib) : '';
+      var top = (x.lib && x.lib !== '—') ? libPill(x.lib) : '';
       if(x.rank) top += '<span class="dday ok">' + x.rank + '순위</span>';
       if(x.date){
         top += x.past
           ? '<span class="dday ok">출간</span><span class="tiny">' + md(x.date) + '</span>'
           : '<span class="dday warn">' + ddayLabel(days(x.date)) + '</span><span class="tiny">' + md(x.date) + ' 출간</span>';
       }
-      return rowCard(x.t, top, noteHtml(x.note || ''), '', withEx ? exBtn(x.t) : '');
+      return rowCard(x.t, top, '', '', withEx ? exBtn(x.t) : '');
     }).join('');
   }
   function monitorSection(){
@@ -1726,10 +1816,10 @@ window.LibUI = { mount: function(DATA, OV){
         (canEdit() ? '시리즈 탭 <b>제외됨</b> 칩에서 다시 포함할 수 있어요.' : '') + '</div></div>';
     }
     h += '<div class="sec"><h2>타관 상호대차 대기</h2><span class="n">' + mo.length + '</span>' +
-      '<span class="hint">비치중 되면 신청</span></div>';
+      '<span class="hint">비치중 되면 신청 · 확인 기록은 로그</span></div>';
     h += mo.length ? '<div class="grid3">' + simpleRows(mo, true) + '</div>' : '<div class="empty">표시할 항목이 없습니다</div>';
     h += '<div class="sec"><h2>곧 나오는 신간</h2><span class="n">' + up.length + '</span>' +
-      '<span class="hint">출간일 순</span></div>';
+      '<span class="hint">출간일 순 · 확인 기록은 로그</span></div>';
     h += up.length ? '<div class="grid3">' + simpleRows(up, true) + '</div>' : '<div class="empty">표시할 항목이 없습니다</div>';
     return h;
   }
@@ -1801,14 +1891,7 @@ window.LibUI = { mount: function(DATA, OV){
       var ov = loans.filter(function(l){ return days(l.due) < 0; });
       h += '<div class="sec" id="sec-overdue"><h2>연체</h2><span class="n">' + ov.length + '</span><span class="hint">반납예정일 경과</span></div>';
       h += ov.length ? '<div class="cardgrid">' + ov.map(function(l){
-        var n = days(l.due);
-        return rowCard(
-          l.t,
-          libPill(l.lib) +
-            '<span class="dday ' + ddayClass(n) + '">' + ddayLabel(n) + '</span>' +
-            '<span class="tiny">' + mdw(l.due) + ' 반납</span>',
-          '<b>' + esc(l.who) + '</b>' + (l.note ? ' · ' + noteHtml(l.note) : '')
-        );
+        return rowCard(l.t, loanTop(l), loanMeta(l));
       }).join('') + '</div>' : '<div class="empty">연체 중인 도서가 없습니다 🎉</div>';
     }
     if(lk === 'pickup'){
@@ -1825,47 +1908,25 @@ window.LibUI = { mount: function(DATA, OV){
         var un = untilOf(p);
         var top = libPill(p.lib) + '<span class="dday ' + (un ? ddayClass(days(un)) : 'warn') + '">' + esc(p.kind) + ' ' + esc(p.tag) + '</span>' +
           (un ? '<span class="tiny">' + mdw(un) + '까지</span>' : '<span class="tiny">' + esc(deadlineHint(p.note)) + '</span>');
-        return rowCard(p.t, top, '<b>' + esc(p.who) + '</b>' + (p.note ? ' · ' + noteHtml(p.note) : ''));
+        return rowCard(p.t, top, '<b>' + esc(p.who) + '</b>');
       }).join('') + '</div>' : '<div class="empty">지금 수령 대기 중인 책이 없습니다</div>';
     }
     if(lk === 'all' || lk === 'loan'){
       h += '<div class="sec" id="sec-loan"><h2>대출 중</h2><span class="n">' + loans.length + '</span><span class="hint">반납예정일 순</span></div>';
       h += loans.length ? '<div class="cardgrid">' + loans.map(function(l){
-        var n = days(l.due);
-        return rowCard(
-          l.t,
-          libPill(l.lib) +
-            '<span class="dday ' + ddayClass(n) + '">' + ddayLabel(n) + '</span>' +
-            '<span class="tiny">' + mdw(l.due) + ' 반납</span>',
-          '<b>' + esc(l.who) + '</b>' + (l.note ? ' · ' + noteHtml(l.note) : '')
-        );
+        return rowCard(l.t, loanTop(l), loanMeta(l));
       }).join('') + '</div>' : '<div class="empty">해당 조건의 대출이 없습니다</div>';
     }
     if(lk === 'all' || lk === 'reserve'){
       h += '<div class="sec" id="sec-reserve"><h2>예약</h2><span class="n">' + res.length + '</span><span class="hint">1순위가 가장 빠름</span></div>';
       h += res.length ? '<div class="cardgrid">' + res.map(function(r){
-        var extra = [];
-        if(r.since) extra.push(md(r.since) + ' 신청');
-        if(untilOf(r)) extra.push('예약만기 ' + md(untilOf(r)));
-        var top = libPill(r.lib) + '<span class="dday ok">' + r.rank + '순위</span>';
-        if(arrivedOf(r)) top += '<span class="dday hot">도착</span>';
-        return rowCard(
-          r.t,
-          top,
-          '<b>' + esc(r.who) + '</b>' + (extra.length ? ' · ' + esc(extra.join(' · ')) : ''),
-          r.note || ''
-        );
+        return rowCard(r.t, reserveTop(r), reserveMeta(r));
       }).join('') + '</div>' : '<div class="empty">해당 조건의 예약이 없습니다</div>';
     }
     if(lk === 'all' || lk === 'hold'){
       h += '<div class="sec" id="sec-hold"><h2>상호대차</h2><span class="n">' + holds.length + '</span><span class="hint">도착 문자 후 3일 내 대출</span></div>';
       h += holds.length ? '<div class="cardgrid">' + holds.map(function(x){
-        return rowCard(
-          x.t,
-          libPill(x.lib) + '<span class="dday warn">' + esc(x.status) + '</span>',
-          '<b>' + esc(x.who) + '</b> · ' + esc(x.from) + ' → ' + esc(x.to),
-          x.status + ' · ' + md(x.since) + ' 신청' + (x.note ? ' · ' + x.note : '')
-        );
+        return rowCard(x.t, holdTop(x), holdMeta(x));
       }).join('') + '</div>' : '<div class="empty">진행 중인 상호대차가 없습니다</div>';
     }
 
@@ -1885,6 +1946,68 @@ window.LibUI = { mount: function(DATA, OV){
 
     if(DATA.loanNoteHtml) h += '<div class="callout"><span class="ic">🚫</span><div>' + DATA.loanNoteHtml + '</div></div>';
     return h;
+  }
+
+  /* ---------------- 📜 로그 탭 (2026-12-08 신설) ----------------
+     피클이 신청·예약·연장·확인한 모든 상세 내역은 DATA.logs 에 시간순(최신 상단)으로 들어온다.
+     카드에는 핵심만 남겼기 때문에, 자세한 경과는 여기서 펼쳐 본다. */
+  var LOG_ALL = '전체';
+  function logKinds(){ return [LOG_ALL].concat(DATA.logKinds || ['신청·예약','도착·수령','연장·반납','점검']); }
+  function logKindCls(k){
+    return k === '신청·예약' ? 'k1' : (k === '도착·수령' ? 'k2' : (k === '연장·반납' ? 'k3' : 'k4'));
+  }
+  function logFiltered(){
+    var q = String(state.lgq || '').replace(/\s+/g, '').toLowerCase();
+    return (DATA.logs || []).filter(function(g){
+      if(state.lgf !== LOG_ALL && g.kind !== state.lgf) return false;
+      if(!q) return true;
+      var hay = (g.t + '|' + g.lib + '|' + g.who + '|' + g.st + '|' + (g.tags || []).join('') + '|' + g.body)
+        .replace(/\s+/g, '').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+  }
+  function renderLogs(){
+    var all = DATA.logs || [];
+    var h = '<div class="sec"><h2>📜 작업 로그</h2><span class="n">' + all.length + '</span>' +
+      '<span class="hint">최신 순 · 누르면 펼쳐짐</span></div>';
+    h += '<div class="filters" id="logsTop"><div class="frow">' + logKinds().map(function(k){
+      var n = (k === LOG_ALL) ? all.length : all.filter(function(g){ return g.kind === k; }).length;
+      return '<button class="chipbtn' + (state.lgf === k ? ' on' : '') + '" data-lgf="' + esc(k) + '">' +
+        esc(k) + ' ' + n + '</button>';
+    }).join('') + '</div>' +
+      '<div class="searchwrap"><span class="ic">🔎</span>' +
+      '<input id="lgq" type="search" placeholder="책 · 도서관 · 계정으로 찾기" value="' + esc(state.lgq) + '"></div></div>';
+    h += '<div id="lglist"></div>';
+    return h;
+  }
+  function fillLogs(){
+    var box = document.getElementById('lglist');
+    if(!box) return;
+    var list = logFiltered();
+    if(!list.length){ box.innerHTML = '<div class="empty">조건에 맞는 기록이 없습니다</div>'; return; }
+    var cnt = {};
+    list.forEach(function(g){ cnt[g.at] = (cnt[g.at] || 0) + 1; });
+    var h = '', last = '';
+    list.forEach(function(g){
+      if(g.at !== last){
+        last = g.at;
+        h += '<div class="lgday">' + mdw(g.at) + '<span class="n">' + cnt[g.at] + '건</span></div>';
+      }
+      h += '<details class="lg"><summary>' +
+        '<div class="lg-top">' +
+          '<span class="lgkind ' + logKindCls(g.kind) + '">' + esc(g.kind) + '</span>' +
+          (g.lib ? libPill(g.lib) : '') +
+          (g.st ? '<span class="mini">' + esc(g.st) + '</span>' : '') +
+          (g.who ? '<span class="tiny">' + esc(g.who) + '</span>' : '') +
+          '<span class="tm">' + esc(g.tm || '') + '</span>' +
+        '</div>' +
+        '<div class="lg-t">' + esc(g.t) + '</div>' +
+        (g.tags && g.tags.length ? '<div class="lg-m">' + tagsHtml(g.tags) + '</div>' : '') +
+        '</summary><div class="lg-body">' +
+          (g.body ? noteHtml(g.body) : '상세 메모가 없습니다') +
+        '</div></details>';
+    });
+    box.innerHTML = h;
   }
 
   /* ---------------- 시리즈 탭 ---------------- */
@@ -2554,10 +2677,12 @@ window.LibUI = { mount: function(DATA, OV){
     else if(state.tab === 'series') m.innerHTML = renderSeries();
     else if(state.tab === 'recs') m.innerHTML = renderRecs();
     else if(state.tab === 'newb') m.innerHTML = renderNewBooks();
+    else if(state.tab === 'logs') m.innerHTML = renderLogs();
     else m.innerHTML = renderRules();
     if(state.tab === 'series') fillSeriesList();
     if(state.tab === 'recs') fillBookList('reclist', DATA.recs || [], 'rec');
     if(state.tab === 'newb') fillBookList('newlist', DATA.newbooks || [], 'new');
+    if(state.tab === 'logs') fillLogs();
     try{ document.documentElement.setAttribute('data-tab', state.tab); }catch(e){}
     bind();
   }
@@ -2663,6 +2788,16 @@ window.LibUI = { mount: function(DATA, OV){
       for(i=0;i<wb.length;i++) wb[i].addEventListener('click', function(){ state.who = this.getAttribute('data-who'); render(); });
       var kb = document.querySelectorAll('[data-lkind]');
       for(i=0;i<kb.length;i++) kb[i].addEventListener('click', function(){ state.loanKind = this.getAttribute('data-lkind'); render(); });
+    }
+    if(state.tab === 'logs'){
+      var lgf = document.querySelectorAll('[data-lgf]');
+      for(i=0;i<lgf.length;i++) lgf[i].addEventListener('click', function(){
+        state.lgf = this.getAttribute('data-lgf');
+        render();
+        try{ window.scrollTo(0, 0); }catch(e){}
+      });
+      var lgq = document.getElementById('lgq');
+      if(lgq) lgq.addEventListener('input', function(){ state.lgq = this.value; fillLogs(); });
     }
     if(state.tab === 'series'){
       var sf = document.querySelectorAll('[data-sf]');
