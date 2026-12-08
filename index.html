@@ -575,8 +575,6 @@
   .libc dl{margin:0.5rem 0 0;display:grid;grid-template-columns:4.6rem 1fr;gap:0.3rem 0.5rem;font-size:0.84rem}
   .libc dt{color:var(--muted2);font-weight:800}
   .libc dd{margin:0;color:var(--fg);line-height:1.55;overflow-wrap:anywhere}
-  .fine{font-size:0.74rem;color:var(--muted2);line-height:1.7;margin:1.2rem 0 0;padding:0.7rem 0.8rem;
-    border:1px dashed var(--line2);border-radius:0.7rem;overflow-wrap:anywhere}
   .callout{display:flex;gap:0.5rem;background:var(--card);border:1px solid var(--line);border-radius:0.8rem;
     padding:0.7rem 0.8rem;font-size:0.84rem;color:var(--muted);line-height:1.6;margin-top:0.55rem;box-shadow:var(--sh)}
   .callout b{color:var(--fg)}
@@ -878,8 +876,6 @@
   <div id="kpi"></div>
 
   <main id="main"></main>
-
-  <div class="fine" id="fine"></div>
 
   <nav class="tabbar" id="tabs" aria-label="화면 이동"></nav>
 </div>
@@ -1823,15 +1819,11 @@ window.LibUI = { mount: function(DATA, OV){
     h += up.length ? '<div class="grid3">' + simpleRows(up, true) + '</div>' : '<div class="empty">표시할 항목이 없습니다</div>';
     return h;
   }
-  function noticeSection(){
-    var h = '<div class="sec"><h2>이번 주 도서관 안내</h2></div>';
-    if(DATA.todoNoteHtml) h += '<div class="callout"><span class="ic">🗓️</span><div>' + DATA.todoNoteHtml + '</div></div>';
-    h += '<div class="callout"><span class="ic">💡</span><div>' +
-      '위례(수령도서관) 소장 책은 상호대차가 안 됩니다. <b>비치중이면 바로 대출</b>, <b>대출중이면 예약</b>이 규칙이에요. ' +
-      '타관에만 있으면 <b>비치중이 될 때까지</b> 지켜보다가 신청합니다.</div></div>';
-    h += '<div class="sertools" style="margin-top:0.6rem">' +
-      '<button class="sbtn" data-gotab="rules">📋 도서관 규칙 · 자동 점검 보기</button></div>';
-    return h;
+  /* 2026-12-08 두영 님 지시 — 홈 하단의 긴 주간 안내 줄글은 로그성 기록이라 홈에서 없앴다.
+     점검 요약은 DATA.logs(📜 로그 탭)에만 쌓이고, 홈에는 규칙 화면으로 들어가는 버튼 한 줄만 남긴다. */
+  function rulesLink(){
+    return '<div class="sertools" id="ruleslink" style="margin-top:0.6rem">' +
+      '<button class="sbtn" data-gotab="rules">📋 도서관 규칙 · 점검 기록 보기</button></div>';
   }
 
   /* ---------------- 홈 ---------------- */
@@ -1848,7 +1840,7 @@ window.LibUI = { mount: function(DATA, OV){
     h += weekSection();
     h += holdSection();
     h += monitorSection();
-    h += noticeSection();
+    h += rulesLink();
     return h;
   }
 
@@ -2154,7 +2146,8 @@ window.LibUI = { mount: function(DATA, OV){
     }
     if(state.addOpen) h += addFormHtml();
     h += '<div class="legend">완간 = 모든 권이 출간된 시리즈 · 신간대기 = 최신권까지 읽어 다음 권을 기다림 · ' +
-         '진행중 = 이빠진 권수나 다음 권이 남음 · 완독 = 기록상 빈 권 없음' +
+         '진행중 = 이빠진 권수나 다음 권이 남음 · 완독 = 기록상 빈 권 없음 · ' +
+         '이빠짐 = 가족이 읽은 최고 권수까지의 공백' +
          (canEdit() ? ' · 제외됨 = 모니터링에서 뺀 시리즈' : '') + '</div>';
     h += '<div id="serlist"></div>';
     return h;
@@ -2867,7 +2860,6 @@ window.LibUI = { mount: function(DATA, OV){
       unreadBooks = (o && o.unreadBooks) ? o.unreadBooks.slice() : [];
       state.sel = {}; state.q = ''; state.limit = 24; state.selMode = false; state.addOpen = false;
       $('#asof').textContent = DATA.asOf;
-      $('#fine').innerHTML = DATA.fine;
       var _sl = document.getElementById('subline');
       if(_sl) _sl.textContent = DATA.headerSub || '';
       var _eb = document.getElementById('eyebrow');
@@ -2884,7 +2876,6 @@ window.LibUI = { mount: function(DATA, OV){
     if(hd) hd.textContent = mdw(ymd(today()));
   })();
   $('#asof').textContent = DATA.asOf;
-  $('#fine').innerHTML = DATA.fine;
   try{ document.getElementById('refreshBtn').addEventListener('click', refreshStatus); }catch(e){}
   renderKpi();
   renderTabs();
