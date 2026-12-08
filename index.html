@@ -219,6 +219,36 @@
   .sumchip.hot{color:var(--warnFg);background:var(--warnBg)}
   .sumchip:active{transform:scale(.96)}
 
+  /* ---------------- 📦 수령 전 반납 필요 권수 ---------------- */
+  .retpanel{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);
+    padding:0.85rem 0.9rem 0.75rem;margin-top:0.55rem}
+  .ret-head{display:flex;align-items:baseline;gap:0.4rem;flex-wrap:wrap}
+  .ret-head b{font-size:1.14rem;font-weight:900;letter-spacing:-.03em;line-height:1.25}
+  .ret-head .rsub{font-size:0.76rem;font-weight:800;color:var(--muted2);letter-spacing:0}
+  .ret-sum{margin:0.45rem 0 0.1rem;font-size:0.9rem;font-weight:800;color:var(--fg);line-height:1.45;
+    word-break:keep-all;overflow-wrap:break-word}
+  .ret-sum b{color:var(--bad)}
+  .ret-sum i{font-style:normal;font-size:0.8rem;font-weight:700;color:var(--muted2)}
+  .ret-lib{margin-top:0.6rem;border-top:1px dashed var(--line);padding-top:0.5rem}
+  .ret-libh{display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.94rem;font-weight:900;
+    letter-spacing:-.02em}
+  .ret-libh .cap{font-size:0.75rem;font-weight:800;color:var(--muted2);letter-spacing:0}
+  .ret-libh .cnt{margin-left:auto;font-size:0.75rem;font-weight:800;color:var(--muted);letter-spacing:0;
+    white-space:nowrap}
+  .ret-row{display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto;align-items:center;gap:0.4rem;
+    margin-top:0.34rem}
+  .ret-who{font-size:0.87rem;font-weight:800;color:var(--muted);white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .ret-calc{font-size:0.76rem;font-weight:700;color:var(--muted2);white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;letter-spacing:0}
+  .ret-badge{justify-self:end;font-size:0.84rem;font-weight:900;padding:0.2rem 0.55rem;border-radius:999px;
+    white-space:nowrap;letter-spacing:-.01em}
+  .ret-badge.hot{background:var(--chipFullBg);color:var(--chipFullFg)}
+  .ret-badge.ok{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+  .ret-note{grid-column:2/-1;justify-self:end;margin-top:0.1rem;font-size:0.73rem;font-weight:700;
+    color:var(--warnFg);background:var(--warnBg);border-radius:0.4rem;padding:0.1rem 0.38rem;
+    line-height:1.35;text-align:right;letter-spacing:0}
+
   /* ---------------- 도서관별 · 사람별 카드 ---------------- */
   .libcard{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:0.85rem 0.95rem 0.8rem;margin-top:0.6rem;
     cursor:pointer;transition:transform .12s ease}
@@ -994,6 +1024,82 @@ window.LibUI = { mount: function(DATA, OV){
     });
     return order.map(function(k){ return {lib: k, n: m[k]}; });
   }
+  /* ── 📦 수령 전 반납 필요 권수 (2026-12-08 두영 님 요청) ─────────────────────────
+     도서관 × 계정별로 「지금 대출 + 수령 대기(예약 도착 · 상호대차 입수) − 대출 한도」를 계산한다.
+     값은 DATA.loans · DATA.reserves(arrived) · DATA.holds('입수') · capOf(lib,'loan') 에서 매번 새로
+     계산하므로(하드코딩 없음) 정기 점검이 데이터를 갈아 끼우면 화면도 그대로 따라온다.
+     같은 도서관에서 다른 계정이 이미 대출 중인 책이 수령 대기에 있으면(중복) 데스크 취소 대상으로
+     따로 세어 '중복 N권 데스크 취소 시 M권'을 함께 적는다. */
+  function retBookKey(t){
+    var s = String(t || '').replace(/^\([^)]*\)\s*/, '');
+    var i = s.indexOf(',');
+    if(i > 0) s = s.slice(0, i);
+    return s.replace(/\s+/g, '').toLowerCase();
+  }
+  function pickupReturnRows(){
+    var pick = pickupItems(), whos = whoList(), out = [];
+    LIBS.forEach(function(lib){
+      var cap = capOf(lib, 'loan');
+      var libPick = pick.filter(function(p){ return p.lib === lib; });
+      var accts = whos.map(function(who){
+        var nLoan = (DATA.loans || []).filter(function(x){ return x.lib === lib && x.who === who; }).length;
+        var pk = libPick.filter(function(p){ return p.who === who; });
+        var others = [];
+        (DATA.loans || []).forEach(function(x){
+          if(x.lib === lib && x.who !== who) others.push(retBookKey(x.t));
+        });
+        var nDup = pk.filter(function(p){ return others.indexOf(retBookKey(p.t)) >= 0; }).length;
+        var need = cap ? Math.max(0, nLoan + pk.length - cap) : 0;
+        var needDup = cap ? Math.max(0, nLoan + pk.length - nDup - cap) : 0;
+        return {who: who, loans: nLoan, pickup: pk.length, dup: nDup, need: need, needDup: needDup};
+      });
+      var pickTotal = libPick.length;
+      var needTotal = accts.reduce(function(a, x){ return a + x.need; }, 0);
+      if(!pickTotal && !needTotal) return;          /* 수령 대기도 없고 한도도 안 넘는 곳은 접는다 */
+      out.push({lib: lib, cap: cap, pickup: pickTotal, need: needTotal, accounts: accts});
+    });
+    out.sort(function(a, b){
+      if(b.pickup !== a.pickup) return b.pickup - a.pickup;   /* 수령 대기 많은 곳부터 */
+      return LIBS.indexOf(a.lib) - LIBS.indexOf(b.lib);
+    });
+    return out;
+  }
+  function retDupNote(x){
+    if(!x.dup) return '';
+    return x.needDup < x.need
+      ? ('중복 ' + x.dup + '권 데스크 취소 시 ' + x.needDup + '권 반납')
+      : ('중복 ' + x.dup + '권을 취소해도 ' + x.need + '권 반납');
+  }
+  function retQtyText(n){ return n > 0 ? (n + '권 반납') : '0권'; }
+  function pickupReturnPanel(){
+    var libs = pickupReturnRows();
+    if(!libs.length) return '';
+    var total = 0, totalDup = 0;
+    libs.forEach(function(g){ g.accounts.forEach(function(a){ total += a.need; totalDup += a.needDup; }); });
+    var head = total > 0
+      ? ('수령 대기분을 <b>모두 받으려면 ' + total + '권</b>을 먼저 반납해야 해요')
+      : '수령 대기분을 모두 받아도 대출 한도 안이에요';
+    if(total > 0 && totalDup < total) head += ' <i>(중복 데스크 취소 시 최대 ' + totalDup + '권)</i>';
+    var h = '<div class="retpanel">' +
+      '<div class="ret-head"><b>📦 수령 전 반납 필요 권수</b><span class="rsub">대출 + 도착·입수 − 한도</span></div>' +
+      '<div class="ret-sum">' + head + '</div>';
+    libs.forEach(function(g){
+      h += '<div class="ret-lib"><div class="ret-libh">' + libDot(g.lib) + esc(g.lib) +
+        '<span class="cap">한도 ' + (g.cap ? g.cap + '권' : '미확인') + '</span>' +
+        (g.pickup ? '<span class="cnt">수령 대기 ' + g.pickup + '권</span>' : '') + '</div>';
+      g.accounts.forEach(function(a){
+        var cal = '대출 ' + a.loans + ' + 도착·입수 ' + a.pickup + (g.cap ? ' / 한도 ' + g.cap : '');
+        h += '<div class="ret-row">' +
+          '<span class="ret-who">' + esc(a.who) + '</span>' +
+          '<span class="ret-calc">' + cal + '</span>' +
+          '<span class="ret-badge ' + (a.need ? 'hot' : 'ok') + '">' + retQtyText(a.need) + '</span>' +
+          (a.dup ? '<span class="ret-note">' + retDupNote(a) + '</span>' : '') +
+        '</div>';
+      });
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
   function libName(lib){ return esc(lib || '위례 도서관'); }
   function qtyOf(x){ return (x && x.qty) ? x.qty : 1; }
   function availByLib(lib){ return (DATA.available||[]).filter(function(x){ return x.lib === lib && !isTodoHidden(x.t); }); }
@@ -1645,6 +1751,8 @@ window.LibUI = { mount: function(DATA, OV){
       '<span class="hint">' + esc(DATA.asOf) + ' 기준</span></div>';
     h += segHtml();
     h += summaryCard();
+    /* 📦 수령 대기분을 받으려면 몇 권을 반납해야 하는지 — 홈 요약 바로 아래 */
+    if(pickupReturnRows().length) h += pickupReturnPanel();
     h += '<div class="grid3">' + ((state.by === 'who') ? personCards() : libCards()) + '</div>';
     h += quickTiles();
     h += weekSection();
@@ -1711,6 +1819,8 @@ window.LibUI = { mount: function(DATA, OV){
       else if(pgroups.length > 1) phint = pgroups.map(function(g){ return libName(g.lib) + ' ' + g.n; }).join(' · ') + ' · 도서관별 데스크';
       h += '<div class="sec" id="sec-pickup"><h2>수령 대기</h2><span class="n">' + pick.length + '</span>' +
         '<span class="hint">' + phint + '</span></div>';
+      /* 수령 대기 탭 최상단 — 카드 목록 바로 위에 반납 필요 권수 */
+      if(pickupReturnRows().length) h += pickupReturnPanel();
       h += pick.length ? '<div class="cardgrid">' + pick.map(function(p){
         var un = untilOf(p);
         var top = libPill(p.lib) + '<span class="dday ' + (un ? ddayClass(days(un)) : 'warn') + '">' + esc(p.kind) + ' ' + esc(p.tag) + '</span>' +
@@ -2608,6 +2718,8 @@ window.LibUI = { mount: function(DATA, OV){
   }catch(e){}
 
   try{ window.LibToast = toast; }catch(e){}
+  /* 검증용 — 수령 전 반납 필요 권수 계산값(행·패널 HTML)을 그대로 볼 수 있게 노출 (2026-12-08) */
+  try{ window.LibRet = { rows: pickupReturnRows, panel: pickupReturnPanel }; }catch(e){}
   try{ window.LibToast = toast; }catch(e){}
   /* ---------------- boot ---------------- */
   /* 웹앱에서 잠금을 다시 풀 때: 새로 복호화한 데이터로만 다시 그린다 (이벤트 중복 결선 없이) */
