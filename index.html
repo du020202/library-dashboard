@@ -1083,13 +1083,17 @@ window.LibUI = { mount: function(DATA, OV){
           if(x.lib === lib && x.who !== who) others.push(retBookKey(x.t));
         });
         var nDup = pk.filter(function(p){ return others.indexOf(retBookKey(p.t)) >= 0; }).length;
-        var need = cap ? Math.max(0, nLoan + pk.length - cap) : 0;
-        var needDup = cap ? Math.max(0, nLoan + pk.length - nDup - cap) : 0;
+        /* 2026-12-10 두영 님 제보: 수령 대기 0권인데 '2권 반납 필요'가 뜨던 버그.
+           이 패널은 '수령 대기분을 받으려면' 비워야 할 권수만 센다 — 수령 대기가 없는 계정은 0권.
+           (한도 초과 대출 자체는 도서관 카드·점검 로그 쪽 표기에서 다룬다.) */
+        var hasPick = pk.length > 0;
+        var need = (hasPick && cap) ? Math.max(0, nLoan + pk.length - cap) : 0;
+        var needDup = (hasPick && cap) ? Math.max(0, nLoan + pk.length - nDup - cap) : 0;
         return {who: who, loans: nLoan, pickup: pk.length, dup: nDup, need: need, needDup: needDup};
       });
       var pickTotal = libPick.length;
       var needTotal = accts.reduce(function(a, x){ return a + x.need; }, 0);
-      if(!pickTotal && !needTotal) return;          /* 수령 대기도 없고 한도도 안 넘는 곳은 접는다 */
+      if(!pickTotal) return;                         /* 수령 대기가 0건인 곳은 이 패널에서 다루지 않는다 (2026-12-10) */
       out.push({lib: lib, cap: cap, pickup: pickTotal, need: needTotal, accounts: accts});
     });
     out.sort(function(a, b){
