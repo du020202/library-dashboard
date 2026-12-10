@@ -1561,7 +1561,7 @@ window.LibUI = { mount: function(DATA, OV){
     return LIBS.map(function(lib){
       var lc = (DATA.loans||[]).filter(function(x){ return x.lib === lib; }).length;
       var rc = (DATA.reserves||[]).filter(function(x){ return x.lib === lib; }).length;
-      var hc = (DATA.holds||[]).filter(function(x){ return x.lib === lib; }).length;
+      var hc = holdUsedLib(lib);            /* 계정별 한도와 같은 셈(성남=대출중 포함 · 하남=신청 기준) */
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
       /* 2026-12-10 두영 님: 도서관 카드 머리 칩('예약 9/9'·'여유')은 없앤다 — 이름과 › 화살표만 */
       var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
@@ -1579,7 +1579,7 @@ window.LibUI = { mount: function(DATA, OV){
     return whoList().map(function(who){
       var totL = 0, totR = 0, totH = 0;
       var body = LIBS.map(function(lib){
-        var lc = liveLoans(who, lib).length, rc = liveRes(who, lib).length, hc = liveHolds(who, lib).length;
+        var lc = liveLoans(who, lib).length, rc = liveRes(who, lib).length, hc = holdUsed(lib, who);
         totL += lc; totR += rc; totH += hc;
         var lcap = capOf(lib,'loan'), rcap = capOf(lib,'reserve'), hcap = capOf(lib,'hold');
         var pick = pickupByLibWho(lib, who).length;
@@ -1875,7 +1875,7 @@ window.LibUI = { mount: function(DATA, OV){
   var LIB_ORDER = {'성남위례':0, '하남위례':1, '위례래미안':2};
   /* 계정별 한도 카드 (예약·상호대차 공용) — 2026-12-10 두영 님 요청 */
   var HOLD_LIVE = {'신청':1, '요청중':1, '발송':1, '입수':1};   /* 진행중 — 신청취소·복귀중·요청거절은 빼고 센다 */
-  function libCap(lib){ return (DATA.caps || {})[lib] || {}; }
+  function holdBasis(lib){ return (capMap()[lib] || {}).holdBasis || 'loan+request'; }
   function holdLoanCount(lib, who){
     var n = 0, i, l, ls = DATA.loans || [];
     for(i=0;i<ls.length;i++){ l = ls[i];
@@ -1891,20 +1891,25 @@ window.LibUI = { mount: function(DATA, OV){
     return n;
   }
   /* 상호대차 사용량: 기본은 대출 중 책두레 + 진행중 신청.
-     하남위례는 '최대 신청건수' 한도라 대출로 넘어간 책은 빼고 신청분만 센다(caps[lib].holdBasis). */
+     하남위례는 '최대 신청건수' 한도라 대출로 넘어간 책은 빼고 신청분만 센다(caps[lib].holdBasis).
+     홈 도서관·사람별 카드의 상호대차 막대도 이 숫자를 쓰야 한도와 앞뒤가 맞는다. */
   function holdUsed(lib, who){
     var n = holdPendingCount(lib, who);
-    if(libCap(lib).holdBasis !== 'request') n += holdLoanCount(lib, who);
+    if(holdBasis(lib) !== 'request') n += holdLoanCount(lib, who);
+    return n;
+  }
+  function holdUsedLib(lib){
+    var ws = whoList(), n = 0, i;
+    for(i=0;i<ws.length;i++) n += holdUsed(lib, ws[i]);
     return n;
   }
   function limitCards(kind){
     var out = '';
     (DATA.limits || []).forEach(function(g){
-      var cap = libCap(g.lib);
-      var capN = (kind === 'hold') ? cap.hold : g.cap;
+      var capN = (kind === 'hold') ? capOf(g.lib, 'hold') : g.cap;
       if(kind === 'hold' && !capN) return;          /* 위례래미안 = 상호대차 미지원 */
       var capTxt = (kind === 'hold')
-        ? '1인 ' + capN + '건 · ' + (cap.holdBasis === 'request' ? '신청 기준' : '대출중 포함')
+        ? '1인 ' + capN + '건 · ' + (holdBasis(g.lib) === 'request' ? '신청 기준' : '대출중 포함')
         : (capN ? '1인 ' + capN + '권' : '한도 미확인');
       var rows = g.accounts.map(function(a){
         var used = (kind === 'hold') ? holdUsed(g.lib, a.who) : a.used;
