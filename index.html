@@ -1873,6 +1873,53 @@ window.LibUI = { mount: function(DATA, OV){
     return true;
   }
   var LIB_ORDER = {'성남위례':0, '하남위례':1, '위례래미안':2};
+  /* 계정별 한도 카드 (예약·상호대차 공용) — 2026-12-10 두영 님 요청 */
+  var HOLD_LIVE = {'신청':1, '요청중':1, '발송':1, '입수':1};   /* 진행중 — 신청취소·복귀중·요청거절은 빼고 센다 */
+  function libCap(lib){ return (DATA.caps || {})[lib] || {}; }
+  function holdLoanCount(lib, who){
+    var n = 0, i, l, ls = DATA.loans || [];
+    for(i=0;i<ls.length;i++){ l = ls[i];
+      if(l.lib === lib && l.who === who && l.hold === true) n++;
+    }
+    return n;
+  }
+  function holdPendingCount(lib, who){
+    var n = 0, i, x, hs = DATA.holds || [];
+    for(i=0;i<hs.length;i++){ x = hs[i];
+      if(x.lib === lib && x.who === who && HOLD_LIVE[x.status]) n++;
+    }
+    return n;
+  }
+  /* 상호대차 사용량: 기본은 대출 중 책두레 + 진행중 신청.
+     하남위례는 '최대 신청건수' 한도라 대출로 넘어간 책은 빼고 신청분만 센다(caps[lib].holdBasis). */
+  function holdUsed(lib, who){
+    var n = holdPendingCount(lib, who);
+    if(libCap(lib).holdBasis !== 'request') n += holdLoanCount(lib, who);
+    return n;
+  }
+  function limitCards(kind){
+    var out = '';
+    (DATA.limits || []).forEach(function(g){
+      var cap = libCap(g.lib);
+      var capN = (kind === 'hold') ? cap.hold : g.cap;
+      if(kind === 'hold' && !capN) return;          /* 위례래미안 = 상호대차 미지원 */
+      var capTxt = (kind === 'hold')
+        ? '1인 ' + capN + '건 · ' + (cap.holdBasis === 'request' ? '신청 기준' : '대출중 포함')
+        : (capN ? '1인 ' + capN + '권' : '한도 미확인');
+      var rows = g.accounts.map(function(a){
+        var used = (kind === 'hold') ? holdUsed(g.lib, a.who) : a.used;
+        var pct = capN ? Math.min(100, Math.round(used / capN * 100)) : 0;
+        var full = capN && used >= capN;
+        return '<div class="acc' + (full ? ' full' : '') + '">' +
+          '<div class="who">' + esc(a.who) + '</div>' +
+          '<div class="track' + (full ? ' warn' : '') + '"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="num">' + used + '/' + (capN || '–') + '</div></div>';
+      }).join('');
+      out += '<div class="lim"><div class="lh">' + libPill(g.lib) +
+        '<span class="cap">' + capTxt + '</span></div>' + rows + '</div>';
+    });
+    return out;
+  }
   function renderLoans(){
     var loans = DATA.loans.slice().sort(function(a,b){ return a.due < b.due ? -1 : (a.due > b.due ? 1 : 0); }).filter(match);
     var res = DATA.reserves.slice().sort(function(a,b){
@@ -1927,19 +1974,20 @@ window.LibUI = { mount: function(DATA, OV){
       }).join('') + '</div>' : '<div class="empty">진행 중인 상호대차가 없습니다</div>';
     }
 
-    h += '<div class="sec" id="sec-limits"><h2>계정별 예약 한도</h2></div>';
-    h += DATA.limits.map(function(g){
-      var rows = g.accounts.map(function(a){
-        var pct = g.cap ? Math.min(100, Math.round(a.used / g.cap * 100)) : 0;
-        var full = g.cap && a.used >= g.cap;
-        return '<div class="acc' + (full ? ' full' : '') + '">' +
-          '<div class="who">' + esc(a.who) + '</div>' +
-          '<div class="track' + (full ? ' warn' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-          '<div class="num">' + a.used + '/' + (g.cap || '–') + '</div></div>';
-      }).join('');
-      return '<div class="lim"><div class="lh">' + libPill(g.lib) +
-        '<span class="cap">' + (g.cap ? '1인 ' + g.cap + '권' : '한도 미확인') + '</span></div>' + rows + '</div>';
-    }).join('');
+    /* ── 계정별 한도 ──
+       2026-12-10 두영 님("대출예약탭최하단에 계정별예약한도만 보여주고있는데 상호대차뱃지눌렀을땐 계정별 상호대차한도도 보여줘"):
+         예약 한도     = 전체(all)·예약(reserve)      / 상호대차 한도 = 전체(all)·상호대차(hold)
+         상호대차 사용량은 DATA.loans(이미 받아 대출 중인 책두레) + DATA.holds(진행중 신청)에서 그때그때 센다. */
+    var showLimitRes = (lk === 'all' || lk === 'reserve');
+    var showLimitHold = (lk === 'all' || lk === 'hold');
+    if(showLimitRes){
+      h += '<div class="sec" id="sec-limits"><h2>계정별 예약 한도</h2></div>';
+      h += limitCards('reserve');
+    }
+    if(showLimitHold){
+      h += '<div class="sec" id="sec-holdlimits"><h2>계정별 상호대차 한도</h2></div>';
+      h += limitCards('hold');
+    }
 
     if(DATA.loanNoteHtml) h += '<div class="callout"><span class="ic">🚫</span><div>' + DATA.loanNoteHtml + '</div></div>';
     return h;
