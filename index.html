@@ -1983,7 +1983,7 @@ window.LibUI = { mount: function(DATA, OV){
        2026-12-10 두영 님("대출예약탭최하단에 계정별예약한도만 보여주고있는데 상호대차뱃지눌렀을땐 계정별 상호대차한도도 보여줘"):
          예약 한도     = 전체(all)·예약(reserve)      / 상호대차 한도 = 전체(all)·상호대차(hold)
          상호대차 사용량은 DATA.loans(이미 받아 대출 중인 책두레) + DATA.holds(진행중 신청)에서 그때그때 센다. */
-    var showLimitRes = (lk === 'all' || lk === 'reserve');
+    var showLimitRes = (lk !== 'hold');            /* 상호대차 칩에서만 빠짐 — 나머지 칩은 예약 한도 그대로 */
     var showLimitHold = (lk === 'all' || lk === 'hold');
     if(showLimitRes){
       h += '<div class="sec" id="sec-limits"><h2>계정별 예약 한도</h2></div>';
