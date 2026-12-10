@@ -1563,11 +1563,7 @@ window.LibUI = { mount: function(DATA, OV){
       var rc = (DATA.reserves||[]).filter(function(x){ return x.lib === lib; }).length;
       var hc = (DATA.holds||[]).filter(function(x){ return x.lib === lib; }).length;
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
-      var chip = '';
-      /* 2026-12-10 두영 님: 카드 머리 칩도 숫자만 — '예약 9/9'(주황색은 그대로 둔다) */
-      if(rcap && rc >= rcap) chip = '<span class="chip full">예약 ' + rc + '/' + rcap + '</span>';
-      else if(rcap) chip = '<span class="chip ok">예약 ' + rc + '/' + rcap + '</span>';
-      else chip = '<span class="chip ok">' + (lc + rc > 0 ? '여유' : '한가') + '</span>';
+      /* 2026-12-10 두영 님: 도서관 카드 머리 칩('예약 9/9'·'여유')은 없앤다 — 이름과 › 화살표만 */
       var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
       if(hcap) rows += metricRow('상호대차', hc, hcap);
       /* 3곳 모두 비치중 줄 — 누르면 아래 '바로 빌릴 수 있어요' 의 그 도서관 목록이 펼쳐진다 */
@@ -1575,7 +1571,8 @@ window.LibUI = { mount: function(DATA, OV){
                         {tone: libKey(lib), max: maxAvail, jump: lib});
       return '<div class="libcard" data-jumplib="' + esc(lib) + '" role="button" tabindex="0" ' +
         'aria-label="' + esc(lib) + ' 대출·예약 보기"><div class="lib-h">' +
-        '<span class="lib-name">' + libDot(lib) + esc(lib) + '</span>' + chip + '<span class="goarrow">›</span></div>' + rows + '</div>';
+        '<span class="lib-name">' + libDot(lib) + esc(lib) + '</span>' +
+        '<span class="goarrow">›</span></div>' + rows + '</div>';
     }).join('');
   }
   function personCards(){
