@@ -262,7 +262,9 @@
   .chip.full{background:var(--chipFullBg);color:var(--chipFullFg)}
   .chip.ok{background:var(--chipOkBg);color:var(--chipOkFg)}
   .chip.info{background:var(--chipInfoBg);color:var(--chipInfoFg)}
-  .metric{display:grid;grid-template-columns:3.4rem minmax(0,1fr) auto;align-items:center;gap:0.55rem;margin-top:0.42rem}
+  /* 숫자 칸은 고정폭 — 줄마다 글자 길이가 달라도 막대 왼쪽·오른쪽 끝선이 카드·행끼리 똑같이 선다.
+     '한도'·'만석' 같은 글자는 넣지 않는다. 다 찬 상태는 막대가 100% 로 차는 것으로 보인다. */
+  .metric{display:grid;grid-template-columns:3.4rem minmax(0,1fr) 3.6rem;align-items:center;gap:0.55rem;margin-top:0.42rem}
   .metric .k{font-size:0.86rem;font-weight:800;color:var(--muted);white-space:nowrap}
   .bar{height:0.55rem;border-radius:999px;background:var(--ringbg);overflow:hidden;display:flex}
   .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#34d399,var(--mint))}
@@ -1525,7 +1527,7 @@ window.LibUI = { mount: function(DATA, OV){
         '<div class="sum-chips">' + chips + '</div>' +
       '</div></div>';
   }
-  function metricRow(k, n, cap, fullWord, unit, opt){
+  function metricRow(k, n, cap, unit, opt){
     opt = opt || {};
     var pct, full = false, cls;
     if(cap){
@@ -1540,8 +1542,9 @@ window.LibUI = { mount: function(DATA, OV){
       pct = Math.min(100, n * 20);
       cls = 'unk';
     }
+    /* 값은 숫자만 — '한도'·'만석' 글자는 막대 옆에서 뺀다(다 찬 것은 막대가 끝까지 차서 보인다) */
     var val = cap
-      ? '<b>' + n + '</b>/' + cap + (full ? ' ' + (fullWord || '만석') : '')
+      ? '<b>' + n + '</b>/' + cap
       : '<b>' + n + '</b>' + (unit || '건');
     var inner = '<span class="k">' + k + '</span>' +
       '<span class="bar"><i class="' + cls + '" style="width:' + pct + '%"></i></span>' +
@@ -1564,10 +1567,10 @@ window.LibUI = { mount: function(DATA, OV){
       if(rcap && rc >= rcap) chip = '<span class="chip full">예약 ' + rc + '/' + rcap + ' 만석</span>';
       else if(rcap) chip = '<span class="chip ok">예약 ' + rc + '/' + rcap + '</span>';
       else chip = '<span class="chip ok">' + (lc + rc > 0 ? '여유' : '한가') + '</span>';
-      var rows = metricRow('대출', lc, lcap, '한도') + metricRow('예약', rc, rcap, '만석');
-      if(hcap) rows += metricRow('상호대차', hc, hcap, '만석');
+      var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
+      if(hcap) rows += metricRow('상호대차', hc, hcap);
       /* 3곳 모두 비치중 줄 — 누르면 아래 '바로 빌릴 수 있어요' 의 그 도서관 목록이 펼쳐진다 */
-      rows += metricRow('비치중', availQty(lib), null, '', '권',
+      rows += metricRow('비치중', availQty(lib), null, '권',
                         {tone: libKey(lib), max: maxAvail, jump: lib});
       return '<div class="libcard" data-jumplib="' + esc(lib) + '" role="button" tabindex="0" ' +
         'aria-label="' + esc(lib) + ' 대출·예약 보기"><div class="lib-h">' +
@@ -1588,8 +1591,8 @@ window.LibUI = { mount: function(DATA, OV){
         if(lcap && lc + pick > lcap){
           tags += '<span class="chip full">받으면 ' + (lc + pick) + '/' + lcap + ' 초과</span>';
         }
-        var rows = metricRow('대출', lc, lcap, '한도') + metricRow('예약', rc, rcap, '만석');
-        if(hcap) rows += metricRow('상호대차', hc, hcap, '만석');
+        var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
+        if(hcap) rows += metricRow('상호대차', hc, hcap);
         return '<div class="p-lib"><div class="p-libh">' + libDot(lib) + esc(lib) + tags + '</div>' + rows + '</div>';
       }).join('');
       var tot = '대출 ' + totL + ' · 예약 ' + totR + (totH ? ' · 상호대차 ' + totH : '');
