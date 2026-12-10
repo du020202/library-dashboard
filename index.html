@@ -1564,7 +1564,8 @@ window.LibUI = { mount: function(DATA, OV){
       var hc = (DATA.holds||[]).filter(function(x){ return x.lib === lib; }).length;
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
       var chip = '';
-      if(rcap && rc >= rcap) chip = '<span class="chip full">예약 ' + rc + '/' + rcap + ' 만석</span>';
+      /* 2026-12-10 두영 님: 카드 머리 칩도 숫자만 — '예약 9/9'(주황색은 그대로 둔다) */
+      if(rcap && rc >= rcap) chip = '<span class="chip full">예약 ' + rc + '/' + rcap + '</span>';
       else if(rcap) chip = '<span class="chip ok">예약 ' + rc + '/' + rcap + '</span>';
       else chip = '<span class="chip ok">' + (lc + rc > 0 ? '여유' : '한가') + '</span>';
       var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
