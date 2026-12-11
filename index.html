@@ -485,6 +485,14 @@
   .lg-m b{color:var(--fg);font-weight:800}
   .lg-body{padding:0.55rem 0.8rem 0.7rem;font-size:0.8rem;color:var(--muted);line-height:1.6;
     overflow-wrap:anywhere;background:var(--card2)}
+  /* 문단 단위로 끊어 읽기 (2026-12-11) — \n·①②③ 항목마다 한 문단 */
+  .lg-body p.lgp{margin:0 0 0.45rem}
+  .lg-body p.lgp:last-child{margin-bottom:0}
+  /* ① 성남위례 처럼 굵은 항목 머리만 있는 줄은 한 단 띄우고 진하게 */
+  .lg-body p.lgp.hdr{margin-top:0.7rem;color:var(--fg);letter-spacing:-.01em}
+  .lg-body p.lgp.hdr:first-child{margin-top:0}
+  .lg-body code{font-family:inherit;font-size:0.96em;font-weight:800;color:var(--fg);background:var(--card);
+    border-radius:0.3rem;padding:0.02rem 0.28rem}
   .lg-body b{color:var(--fg);font-weight:800}
   .lg-body .lgx{font-size:0.74rem;font-weight:800;color:var(--muted2);margin-bottom:0.35rem}
 
@@ -891,8 +899,78 @@ window.LibUI = { mount: function(DATA, OV){
   function canEdit(){ return window.LibCanEdit !== false; }
 
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  /* 데이터 메모의 **강조** 표기를 굵게 */
-  function noteHtml(s){ return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+  /* ── 데이터 메모 서식 정리 (2026-12-11 개편) ─────────────────────────
+     예전에는 esc() 뒤 **…** 만 굵게 해서, 정기 점검 로그에 섞여 들어온 <b>…</b>·<br>·백틱이
+     글자 그대로 화면에 보이고 줄바꿈도 한 덩어리로 붙었다.
+     이제는 태그를 먼저 서식으로 바꾼 뒤 esc() 한다(XSS 방지 유지).
+       <b>x</b>·<strong> → **x**(굵게) / <br> → 줄바꿈 / `x` → 코드 표기 / 나머지 태그 → 지움 */
+  function mdFix(s){
+    var t = String(s==null?'':s).replace(/\r\n?/g, '\n');
+    t = t.replace(/&nbsp;/gi,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+         .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+    t = t.replace(/<\s*br\s*\/?\s*>/gi, '\n');
+    t = t.replace(/<\s*(?:b|strong)\s*>/gi, '**').replace(/<\s*\/\s*(?:b|strong)\s*>/gi, '**');
+    t = t.replace(/<\s*\/?\s*(?:i|em|u|s|p|div|span|font|small|big|mark|code|pre|li|ul|ol|dl|dt|dd|table|tr|td|h[1-6])\b[^<>]*>/gi, ' ');
+    t = t.replace(/<\/?[a-zA-Z][^<>]{0,40}>/g, ' ');   /* 남은 태그 잔재도 글자로 보이지 않게 */
+    return t;
+  }
+  /* 굵게·코드는 esc() 뒤에 우리가 만든 태그만 붙인다 */
+  function mdInline(s){
+    return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+  /* 데이터 메모의 **강조** 표기를 굵게 (XSS 방지는 esc() 그대로) */
+  function noteHtml(s){ return mdInline(mdFix(s)); }
+  /* 긴 점검 로그를 도서관·항목 단위로 끊어 읽게 한다 — \n 과 ①②③ 항목 번호 앞에서 문단을 나눈다.
+     **① 성남위례** 처럼 굵게 표시가 항목 번호를 감싸면 그 ** 부터 새 문단으로 옮긴다. */
+  var CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+  function lgSplit(line){
+    var out = [], buf = '', i, ch, tail, cut, head, n;
+    for(i = 0; i < line.length; i++){
+      ch = line.charAt(i);
+      if(CIRC.indexOf(ch) >= 0){
+        tail = buf.replace(/\s+$/, '');
+        if(tail.replace(/\*\*/g, '').replace(/\s/g, '')){
+          n = (tail.match(/\*\*/g) || []).length;
+          cut = (n % 2) ? tail.lastIndexOf('**') : tail.length;   /* 열린 ** 는 새 문단으로 함께 */
+          head = tail.slice(0, cut).replace(/\s+$/, '');
+          if(head){ out.push(head); buf = tail.slice(cut); }
+        }
+      }
+      buf += ch;
+    }
+    out.push(buf);
+    return out;
+  }
+  function logBodyHtml(s){
+    var lines = mdFix(s).split('\n'), paras = [], out = [], i, j, seg, p, line;
+    for(i = 0; i < lines.length; i++){
+      line = lines[i].replace(/^\s+|\s+$/g, '');
+      if(!line) continue;                       /* 빈 줄 = 문단 구분 */
+      if(paras.length && lgJoin(line, paras[paras.length - 1]))
+        paras[paras.length - 1] += ' ' + line;   /* 원문 하드랩으로 끊긴 줄은 이어 붙인다 */
+      else paras.push(line);
+    }
+    for(i = 0; i < paras.length; i++){
+      seg = lgSplit(paras[i]);
+      for(j = 0; j < seg.length; j++){
+        p = seg[j].replace(/^\s+|\s+$/g, '');
+        if(!p) continue;
+        var html = mdInline(p);
+        /* 굵은 글씨만 있는 줄(① 성남위례 등)은 항목 머리로 크게 */
+        var hdr = /^<b>[^<]*<\/b>$/.test(html);
+        out.push('<p class="lgp' + (hdr ? ' hdr' : '') + '">' + html + '</p>');
+      }
+    }
+    return out.join('');
+  }
+  /* 문장 중간에서 끊긴 줄(하드랩)은 앞 문단에 붙인다 */
+  function lgJoin(line, prev){
+    var p = String(prev || '').replace(/\s+$/, ''), c = String(line || '').replace(/^\s+/, '');
+    if(/[,·\/(—–→:+=]$/.test(p)) return true;               /* 앞 줄이 이어짐을 표시 */
+    if(/^[\/)]/.test(c)) return true;                          /* '/'·')' 로 시작하는 이어짐 */
+    if(/[가-힣]$/.test(p) && /^[『「(]/.test(c)) return true;    /* …읽은 / 『제목』… */
+    return false;
+  }
   function parseDate(s){
     if(!s) return null;
     var p = String(s).split('-');
@@ -2051,10 +2129,10 @@ window.LibUI = { mount: function(DATA, OV){
           (g.who ? '<span class="tiny">' + esc(g.who) + '</span>' : '') +
           '<span class="tm">' + esc(g.tm || '') + '</span>' +
         '</div>' +
-        '<div class="lg-t">' + esc(g.t) + '</div>' +
+        '<div class="lg-t">' + noteHtml(g.t) + '</div>' +
         (g.tags && g.tags.length ? '<div class="lg-m">' + tagsHtml(g.tags) + '</div>' : '') +
         '</summary><div class="lg-body">' +
-          (g.body ? noteHtml(g.body) : '상세 메모가 없습니다') +
+          (g.body ? logBodyHtml(g.body) : '상세 메모가 없습니다') +
         '</div></details>';
     });
     box.innerHTML = h;
