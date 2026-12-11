@@ -942,13 +942,14 @@ window.LibUI = { mount: function(DATA, OV){
     return out;
   }
   function logBodyHtml(s){
-    var lines = mdFix(s).split('\n'), paras = [], out = [], i, j, seg, p, line;
+    var lines = mdFix(s).split('\n'), paras = [], out = [], i, j, seg, p, line, brk = true;
     for(i = 0; i < lines.length; i++){
       line = lines[i].replace(/^\s+|\s+$/g, '');
-      if(!line) continue;                       /* 빈 줄 = 문단 구분 */
-      if(paras.length && lgJoin(line, paras[paras.length - 1]))
+      if(!line){ brk = true; continue; }        /* 빈 줄 = 무조건 문단 구분 */
+      if(paras.length && !brk && lgJoin(line, paras[paras.length - 1]))
         paras[paras.length - 1] += ' ' + line;   /* 원문 하드랩으로 끊긴 줄은 이어 붙인다 */
       else paras.push(line);
+      brk = false;
     }
     for(i = 0; i < paras.length; i++){
       seg = lgSplit(paras[i]);
