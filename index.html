@@ -1041,6 +1041,12 @@ window.LibUI = { mount: function(DATA, OV){
     return c ? c * 3 : null;
   }
   function liveLoans(who, lib){ return (DATA.loans||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
+  function ownLoans(who, lib){
+    return liveLoans(who, lib).filter(function(x){ return lib === '성남위례' ? !x.hold : true; });
+  }
+  function ownLoansLib(lib){
+    return (DATA.loans||[]).filter(function(x){ return x.lib === lib && (lib === '성남위례' ? !x.hold : true); });
+  }
   function liveRes(who, lib){ return (DATA.reserves||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
   function liveHolds(who, lib){ return (DATA.holds||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
   function whoList(){
@@ -1157,20 +1163,20 @@ window.LibUI = { mount: function(DATA, OV){
       var cap = capOf(lib, 'loan');
       var libPick = pick.filter(function(p){ return p.lib === lib; });
       var accts = whos.map(function(who){
-        var nLoan = (DATA.loans || []).filter(function(x){ return x.lib === lib && x.who === who; }).length;
+        var nLoan = ownLoans(who, lib).length;
         var pk = libPick.filter(function(p){ return p.who === who; });
+        var pkCap = (lib === '성남위례') ? pk.filter(function(p){ return p.kind !== '상호대차'; }) : pk;
         var others = [];
         (DATA.loans || []).forEach(function(x){
           if(x.lib === lib && x.who !== who) others.push(retBookKey(x.t));
         });
-        var nDup = pk.filter(function(p){ return others.indexOf(retBookKey(p.t)) >= 0; }).length;
+        var nDup = pkCap.filter(function(p){ return others.indexOf(retBookKey(p.t)) >= 0; }).length;
         /* 2026-12-10 두영 님 제보: 수령 대기 0권인데 '2권 반납 필요'가 뜨던 버그.
-           이 패널은 '수령 대기분을 받으려면' 비워야 할 권수만 센다 — 수령 대기가 없는 계정은 0권.
-           (한도 초과 대출 자체는 도서관 카드·점검 로그 쪽 표기에서 다룬다.) */
-        var hasPick = pk.length > 0;
-        var need = (hasPick && cap) ? Math.max(0, nLoan + pk.length - cap) : 0;
-        var needDup = (hasPick && cap) ? Math.max(0, nLoan + pk.length - nDup - cap) : 0;
-        return {who: who, loans: nLoan, pickup: pk.length, dup: nDup, need: need, needDup: needDup};
+           2026-12-16 두영 님 확정: 성남위례는 자관 6권과 타관 책두레 6건이 별도 한도이므로 자관 대출+자관 예약 도착분만 본다. */
+        var hasPick = pkCap.length > 0;
+        var need = (hasPick && cap) ? Math.max(0, nLoan + pkCap.length - cap) : 0;
+        var needDup = (hasPick && cap) ? Math.max(0, nLoan + pkCap.length - nDup - cap) : 0;
+        return {who: who, loans: nLoan, pickup: pkCap.length, dup: nDup, need: need, needDup: needDup};
       });
       var pickTotal = libPick.length;
       var needTotal = accts.reduce(function(a, x){ return a + x.need; }, 0);
@@ -1638,12 +1644,12 @@ window.LibUI = { mount: function(DATA, OV){
     var maxAvail = 1;
     LIBS.forEach(function(l){ maxAvail = Math.max(maxAvail, availQty(l)); });
     return LIBS.map(function(lib){
-      var lc = (DATA.loans||[]).filter(function(x){ return x.lib === lib; }).length;
+      var lc = ownLoansLib(lib).length;
       var rc = (DATA.reserves||[]).filter(function(x){ return x.lib === lib; }).length;
       var hc = holdUsedLib(lib);            /* 계정별 한도와 같은 셈(성남=대출중 포함 · 하남=신청 기준) */
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
       /* 2026-12-10 두영 님: 도서관 카드 머리 칩('예약 9/9'·'여유')은 없앤다 — 이름과 › 화살표만 */
-      var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
+      var rows = metricRow(lib === '성남위례' ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
       if(hcap) rows += metricRow('상호대차', hc, hcap);
       /* 3곳 모두 비치중 줄 — 누르면 아래 '바로 빌릴 수 있어요' 의 그 도서관 목록이 펼쳐진다 */
       rows += metricRow('비치중', availQty(lib), null, '권',
@@ -1658,17 +1664,19 @@ window.LibUI = { mount: function(DATA, OV){
     return whoList().map(function(who){
       var totL = 0, totR = 0, totH = 0;
       var body = LIBS.map(function(lib){
-        var lc = liveLoans(who, lib).length, rc = liveRes(who, lib).length, hc = holdUsed(lib, who);
-        totL += lc; totR += rc; totH += hc;
+        var totLc = liveLoans(who, lib).length, lc = ownLoans(who, lib).length, rc = liveRes(who, lib).length, hc = holdUsed(lib, who);
+        totL += totLc; totR += rc; totH += hc;
         var lcap = capOf(lib,'loan'), rcap = capOf(lib,'reserve'), hcap = capOf(lib,'hold');
-        var pick = pickupByLibWho(lib, who).length;
+        var pick = (lib === '성남위례')
+          ? pickupByLibWho(lib, who).filter(function(p){ return p.kind !== '상호대차'; }).length
+          : pickupByLibWho(lib, who).length;
         var tags = '';
         var fl = flagOf(who, lib);
         if(fl) tags += '<span class="chip ' + (fl.tone || 'info') + '">' + esc(fl.label) + '</span>';
         if(lcap && lc + pick > lcap){
           tags += '<span class="chip full">받으면 ' + (lc + pick) + '/' + lcap + ' 초과</span>';
         }
-        var rows = metricRow('대출', lc, lcap) + metricRow('예약', rc, rcap);
+        var rows = metricRow(lib === '성남위례' ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
         if(hcap) rows += metricRow('상호대차', hc, hcap);
         return '<div class="p-lib"><div class="p-libh">' + libDot(lib) + esc(lib) + tags + '</div>' + rows + '</div>';
       }).join('');
