@@ -272,6 +272,9 @@
   .bar i.none{background:var(--line2)}
   .bar i.unk{background:repeating-linear-gradient(45deg,#a7f3d0,#a7f3d0 6px,#dcfce7 6px,#dcfce7 12px)}
   html[data-theme="dark"] .bar i.unk{background:repeating-linear-gradient(45deg,#14532d,#14532d 6px,#0f3d24 6px,#0f3d24 12px)}
+  /* 복귀중 — 반납 뒤 타관으로 돌아가는 처리 중 구간. 한도는 차지하지만 대출 중이 아니라 빗금으로 나눠 그린다(2026-12-16 두영 님) */
+  .bar i.holdback{background:repeating-linear-gradient(135deg,#f59e0b,#f59e0b 4px,#fde68a 4px,#fde68a 8px)}
+  html[data-theme="dark"] .bar i.holdback{background:repeating-linear-gradient(135deg,#b45309,#b45309 4px,#78350f 4px,#78350f 8px)}
   /* 비치중 — 도서관 점 색과 같은 빗금 바 (한도가 아니라 서가에 있는 권수) */
   .bar i.avail{background:repeating-linear-gradient(45deg,var(--av1),var(--av1) 5px,var(--av2) 5px,var(--av2) 10px)}
   .bar i.avail.lib-sn{--av1:#10b981;--av2:#d1fae5}
@@ -577,6 +580,9 @@
   .acc .track{flex:1;height:0.5rem;border-radius:999px;background:var(--ringbg);overflow:hidden;display:flex;border:1px solid var(--line)}
   .acc .track i{display:block;height:100%;background:linear-gradient(90deg,#34d399,var(--mint))}
   .acc .track.warn i{background:linear-gradient(90deg,#e0603f,#ffab5e)}
+  /* 빗금 = 자관 대출 때문에 예약으로 쓸 수 없는 칸(성남 자관 대출+예약 6권 한도, 2026-12-16 두영 님) */
+  .acc .track i.blk{background:repeating-linear-gradient(135deg,#e5e7eb,#e5e7eb 4px,#cbd5e1 4px,#cbd5e1 8px)}
+  html[data-theme="dark"] .acc .track i.blk{background:repeating-linear-gradient(135deg,#334155,#334155 4px,#1e293b 4px,#1e293b 8px)}
   .acc .num{font-size:0.82rem;font-weight:900;color:var(--muted);width:2.4rem;text-align:right;flex:0 0 auto}
   .acc.full .num{color:var(--warnFg)}
 
@@ -1621,7 +1627,7 @@ window.LibUI = { mount: function(DATA, OV){
   }
   function metricRow(k, n, cap, unit, opt){
     opt = opt || {};
-    var pct, full = false, cls;
+    var pct, full = false, cls, hpct = 0;
     if(cap){
       pct = Math.min(100, Math.round(n / cap * 100));
       full = n >= cap;
@@ -1634,12 +1640,23 @@ window.LibUI = { mount: function(DATA, OV){
       pct = Math.min(100, n * 20);
       cls = 'unk';
     }
+    /* opt.hatch = n 안에서 '처리 중(복귀중)'인 건수 — 끝구간을 빗금으로 이어 붙인다.
+       숫자는 n(전체)/cap 그대로라 빗금이 있어도 만석(18/18)으로 읽힌다. (2026-12-16 두영 님) */
+    var seg = '';
+    if(cap && opt.hatch){
+      hpct = Math.min(100, Math.round(opt.hatch / cap * 100));
+      var spct = Math.max(0, pct - hpct);          /* 채움 = 전체 − 빗금구간 */
+      seg = '<i class="' + cls + '" style="width:' + spct + '%"></i>' +
+            '<i class="holdback" style="width:' + hpct + '%"></i>';
+    }else{
+      seg = '<i class="' + cls + '" style="width:' + pct + '%"></i>';
+    }
     /* 값은 숫자만 — '한도'·'만석' 글자는 막대 옆에서 뺀다(다 찬 것은 막대가 끝까지 차서 보인다) */
     var val = cap
       ? '<b>' + n + '</b>/' + cap
       : '<b>' + n + '</b>' + (unit || '건');
     var inner = '<span class="k">' + k + '</span>' +
-      '<span class="bar"><i class="' + cls + '" style="width:' + pct + '%"></i></span>' +
+      '<span class="bar">' + seg + '</span>' +
       '<span class="v">' + val + (opt.jump ? '<span class="arr">›</span>' : '') + '</span>';
     if(opt.jump){
       return '<button type="button" class="metric availrow" data-tilejump="' + esc(opt.jump) + '" ' +
@@ -1653,11 +1670,12 @@ window.LibUI = { mount: function(DATA, OV){
     return LIBS.map(function(lib){
       var lc = ownLoansLib(lib).length;
       var rc = (DATA.reserves||[]).filter(function(x){ return x.lib === lib; }).length;
-      var hc = holdUsedLib(lib);            /* 계정별 한도와 같은 셈(성남=대출중 포함 · 하남=신청 기준) */
+      var hb = holdBack(lib);               /* 복귀중 — 한도는 세지만 대출 중이 아니라 빗금구간 */
+      var hc = holdUsedLib(lib) + hb;       /* 계정별 한도와 같은 셈(성남=대출중 포함 · 하남=신청 기준) + 복귀중 */
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
       /* 2026-12-10 두영 님: 도서관 카드 머리 칩('예약 9/9'·'여유')은 없앤다 — 이름과 › 화살표만 */
       var rows = metricRow(lib === '성남위례' ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
-      if(hcap) rows += metricRow('상호대차', hc, hcap);
+      if(hcap) rows += metricRow('상호대차', hc, hcap, null, {hatch: hb});
       /* 3곳 모두 비치중 줄 — 누르면 아래 '바로 빌릴 수 있어요' 의 그 도서관 목록이 펼쳐진다 */
       rows += metricRow('비치중', availQty(lib), null, '권',
                         {tone: libKey(lib), max: maxAvail, jump: lib});
@@ -1671,7 +1689,9 @@ window.LibUI = { mount: function(DATA, OV){
     return whoList().map(function(who){
       var totL = 0, totR = 0, totH = 0;
       var body = LIBS.map(function(lib){
-        var totLc = liveLoans(who, lib).length, lc = ownLoans(who, lib).length, rc = liveRes(who, lib).length, hc = holdUsed(lib, who);
+        var totLc = liveLoans(who, lib).length, lc = ownLoans(who, lib).length, rc = liveRes(who, lib).length;
+        var hbw = holdBack(lib, who);
+        var hc = holdUsed(lib, who) + hbw;
         totL += totLc; totR += rc; totH += hc;
         var lcap = capOf(lib,'loan'), rcap = capOf(lib,'reserve'), hcap = capOf(lib,'hold');
         var pick = (lib === '성남위례')
@@ -1684,7 +1704,7 @@ window.LibUI = { mount: function(DATA, OV){
           tags += '<span class="chip full">받으면 ' + (lc + pick) + '/' + lcap + ' 초과</span>';
         }
         var rows = metricRow(lib === '성남위례' ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
-        if(hcap) rows += metricRow('상호대차', hc, hcap);
+        if(hcap) rows += metricRow('상호대차', hc, hcap, null, {hatch: hbw});
         return '<div class="p-lib"><div class="p-libh">' + libDot(lib) + esc(lib) + tags + '</div>' + rows + '</div>';
       }).join('');
       var tot = '대출 ' + totL + ' · 예약 ' + totR + (totH ? ' · 상호대차 ' + totH : '');
@@ -1997,6 +2017,15 @@ window.LibUI = { mount: function(DATA, OV){
     for(i=0;i<ws.length;i++) n += holdUsed(lib, ws[i]);
     return n;
   }
+  /* 복귀중 — 이미 반납해 타관으로 돌아가는 중인 건. 한도(진행중)에는 들어가지만
+     대출 중인 책이 아니라서 막대에서 빗금으로 따로 그린다(2026-12-16 두영 님). */
+  function holdBack(lib, who){
+    var n = 0, i, x, hs = DATA.holds || [];
+    for(i=0;i<hs.length;i++){ x = hs[i];
+      if(x.lib === lib && (!who || x.who === who) && x.status === '복귀중') n++;
+    }
+    return n;
+  }
   function limitCards(kind){
     var out = '';
     (DATA.limits || []).forEach(function(g){
@@ -2007,12 +2036,29 @@ window.LibUI = { mount: function(DATA, OV){
         : (capN ? '1인 ' + capN + '권' : '한도 미확인');
       var rows = g.accounts.map(function(a){
         var used = (kind === 'hold') ? holdUsed(g.lib, a.who) : a.used;
+        /* 성남 자관 예약 = 자관 대출 + 자관 예약 <= 6권 한도. 자관 대출이 많아 예약 한도(3) 안에서도
+           실제로 못 쓰는 칸이 생기면 그 칸을 빗금으로 보여 준다(2026-12-16 두영 님). */
+        var blk = 0;
+        if(kind === 'reserve' && capN && g.lib === '성남위례'){
+          var loanCap = capOf(g.lib, 'loan');
+          if(loanCap){
+            var own = ownLoans(a.who, g.lib).length;
+            var left = Math.max(0, capN - used);
+            var room = Math.max(0, loanCap - own - used);
+            blk = Math.max(0, left - Math.min(left, room));
+          }
+        }
         var pct = capN ? Math.min(100, Math.round(used / capN * 100)) : 0;
-        var full = capN && used >= capN;
+        var bpct = capN ? Math.min(100 - pct, Math.round(blk / capN * 100)) : 0;
+        var full = capN && (used + blk) >= capN;
         return '<div class="acc' + (full ? ' full' : '') + '">' +
           '<div class="who">' + esc(a.who) + '</div>' +
-          '<div class="track' + (full ? ' warn' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-          '<div class="num">' + used + '/' + (capN || '–') + '</div></div>';
+          '<div class="track' + (full ? ' warn' : '') + '">' +
+            '<i style="width:' + pct + '%"></i>' +
+            (bpct ? '<i class="blk" style="width:' + bpct + '%"></i>' : '') +
+          '</div>' +
+          '<div class="num"' + (blk ? ' title="자관 대출 때문에 예약으로 쓸 수 없는 ' + blk + '칸"' : '') + '>' +
+            used + '/' + (capN || '–') + '</div></div>';
       }).join('');
       out += '<div class="lim"><div class="lh">' + libPill(g.lib) +
         '<span class="cap">' + capTxt + '</span></div>' + rows + '</div>';
