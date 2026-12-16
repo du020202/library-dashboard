@@ -2037,27 +2037,14 @@ window.LibUI = { mount: function(DATA, OV){
       var rows = g.accounts.map(function(a){
         var used = (kind === 'hold') ? holdUsed(g.lib, a.who) : a.used;
         /* 성남 자관 예약 = 자관 대출 + 자관 예약 <= 6권 한도. 자관 대출이 많아 예약 한도(3) 안에서도
-           실제로 못 쓰는 칸이 생기면 그 칸을 빗금으로 보여 준다(2026-12-16 두영 님). */
-        var blk = 0;
-        if(kind === 'reserve' && capN && g.lib === '성남위례'){
-          var loanCap = capOf(g.lib, 'loan');
-          if(loanCap){
-            var own = ownLoans(a.who, g.lib).length;
-            var left = Math.max(0, capN - used);
-            var room = Math.max(0, loanCap - own - used);
-            blk = Math.max(0, left - Math.min(left, room));
-          }
-        }
         var pct = capN ? Math.min(100, Math.round(used / capN * 100)) : 0;
-        var bpct = capN ? Math.min(100 - pct, Math.round(blk / capN * 100)) : 0;
-        var full = capN && (used + blk) >= capN;
+        var full = capN && used >= capN;
         return '<div class="acc' + (full ? ' full' : '') + '">' +
           '<div class="who">' + esc(a.who) + '</div>' +
           '<div class="track' + (full ? ' warn' : '') + '">' +
             '<i style="width:' + pct + '%"></i>' +
-            (bpct ? '<i class="blk" style="width:' + bpct + '%"></i>' : '') +
           '</div>' +
-          '<div class="num"' + (blk ? ' title="자관 대출 때문에 예약으로 쓸 수 없는 ' + blk + '칸"' : '') + '>' +
+          '<div class="num">' +
             used + '/' + (capN || '–') + '</div></div>';
       }).join('');
       out += '<div class="lim"><div class="lh">' + libPill(g.lib) +
