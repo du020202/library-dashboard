@@ -484,6 +484,10 @@
   .lgkind.k4{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
   .lg-t{font-size:0.9rem;font-weight:400;line-height:1.48;letter-spacing:-.01em;color:var(--fg);overflow-wrap:anywhere;word-break:keep-all}
   .lg-t b{font-weight:600}
+  .lg-li{margin:0.14rem 0;line-height:1.45}
+  .lg-li:first-child{margin-top:0}
+  .lg-li:last-child{margin-bottom:0}
+  .lg-lisub{font-size:0.82em;color:var(--muted)}
   .lg-m{font-size:0.76rem;color:var(--muted);font-weight:500;margin-top:0.2rem;line-height:1.45;overflow-wrap:anywhere}
   .lg-m b{color:var(--fg);font-weight:700}
   .lg-body{padding:0.55rem 0.8rem 0.7rem;font-size:0.8rem;color:var(--muted);line-height:1.6;
@@ -2125,27 +2129,69 @@ window.LibUI = { mount: function(DATA, OV){
     if(!box) return;
     var list = logFiltered();
     if(!list.length){ box.innerHTML = '<div class="empty">조건에 맞는 기록이 없습니다</div>'; return; }
+    var grouped = [], gmap = {};
+    list.forEach(function(g){
+      var key = g.tm ? (g.at + '|' + g.tm + '|' + g.kind + '|' + (g.lib || '')) : '';
+      if(key && gmap[key]){
+        gmap[key].items.push(g);
+      } else {
+        var grp = {at: g.at, tm: g.tm, kind: g.kind, lib: g.lib, items: [g]};
+        if(key) gmap[key] = grp;
+        grouped.push(grp);
+      }
+    });
     var cnt = {};
     list.forEach(function(g){ cnt[g.at] = (cnt[g.at] || 0) + 1; });
     var h = '', last = '';
-    list.forEach(function(g){
-      if(g.at !== last){
-        last = g.at;
-        h += '<div class="lgday">' + mdw(g.at) + '<span class="n">' + cnt[g.at] + '건</span></div>';
+    grouped.forEach(function(grp){
+      if(grp.at !== last){
+        last = grp.at;
+        h += '<div class="lgday">' + mdw(grp.at) + '<span class="n">' + cnt[grp.at] + '건</span></div>';
       }
-      h += '<details class="lg"><summary>' +
-        '<div class="lg-top">' +
-          '<span class="lgkind ' + logKindCls(g.kind) + '">' + esc(g.kind) + '</span>' +
-          (g.lib ? libPill(g.lib) : '') +
-          (g.st ? '<span class="mini">' + esc(g.st) + '</span>' : '') +
-          (g.who ? '<span class="lgwho">' + esc(g.who) + '</span>' : '') +
-          '<span class="tm">' + esc(g.tm || '') + '</span>' +
-        '</div>' +
-        '<div class="lg-t">' + noteHtml(g.t) + '</div>' +
-        (g.tags && g.tags.length ? '<div class="lg-m">' + tagsHtml(g.tags) + '</div>' : '') +
-        '</summary><div class="lg-body">' +
-          (g.body ? logBodyHtml(g.body) : '상세 메모가 없습니다') +
-        '</div></details>';
+      if(grp.items.length === 1){
+        var g = grp.items[0];
+        h += '<details class="lg"><summary>' +
+          '<div class="lg-top">' +
+            '<span class="lgkind ' + logKindCls(g.kind) + '">' + esc(g.kind) + '</span>' +
+            (g.lib ? libPill(g.lib) : '') +
+            (g.st ? '<span class="mini">' + esc(g.st) + '</span>' : '') +
+            (g.who ? '<span class="lgwho">' + esc(g.who) + '</span>' : '') +
+            '<span class="tm">' + esc(g.tm || '') + '</span>' +
+          '</div>' +
+          '<div class="lg-t">' + noteHtml(g.t) + '</div>' +
+          (g.tags && g.tags.length ? '<div class="lg-m">' + tagsHtml(g.tags) + '</div>' : '') +
+          '</summary><div class="lg-body">' +
+            (g.body ? logBodyHtml(g.body) : '상세 메모가 없습니다') +
+          '</div></details>';
+      } else {
+        var whos = [], whoSeen = {}, tags = [], tagSeen = {};
+        grp.items.forEach(function(it){
+          if(it.who && !whoSeen[it.who]){ whoSeen[it.who] = 1; whos.push(it.who); }
+          (it.tags || []).forEach(function(tg){ if(!tagSeen[tg]){ tagSeen[tg] = 1; tags.push(tg); } });
+        });
+        var lines = grp.items.map(function(it){
+          var meta = [];
+          if(it.who) meta.push(it.who);
+          if(it.st) meta.push(it.st);
+          return '<div class="lg-li">· ' + noteHtml(it.t) +
+            (meta.length ? ' <span class="lg-lisub">(' + esc(meta.join(' · ')) + ')</span>' : '') + '</div>';
+        }).join('');
+        var bodies = grp.items.map(function(it){
+          var head = '**' + it.t + (it.who ? ' · ' + it.who : '') + (it.st ? ' (' + it.st + ')' : '') + '**';
+          return logBodyHtml(head + (it.body ? '\n' + it.body : ''));
+        }).join('<hr style="border:0;border-top:1px dashed var(--line2);margin:0.55rem 0">');
+        h += '<details class="lg"><summary>' +
+          '<div class="lg-top">' +
+            '<span class="lgkind ' + logKindCls(grp.kind) + '">' + esc(grp.kind) + '</span>' +
+            (grp.lib ? libPill(grp.lib) : '') +
+            '<span class="mini">' + grp.items.length + '건 묶음</span>' +
+            (whos.length ? '<span class="lgwho">' + esc(whos.join('·')) + '</span>' : '') +
+            '<span class="tm">' + esc(grp.tm || '') + '</span>' +
+          '</div>' +
+          '<div class="lg-t">' + lines + '</div>' +
+          (tags.length ? '<div class="lg-m">' + tagsHtml(tags) + '</div>' : '') +
+          '</summary><div class="lg-body">' + bodies + '</div></details>';
+      }
     });
     box.innerHTML = h;
   }
