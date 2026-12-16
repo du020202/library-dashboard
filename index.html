@@ -457,10 +457,10 @@
     font-weight:800;font-family:inherit;cursor:pointer;min-height:2.8rem}
 
   /* ---------------- 카드 핵심정보 태그 · 📜 로그 탭 (2026-12-08) ---------------- */
-  .mini{display:inline-block;font-size:0.7rem;font-weight:800;color:var(--chipInfoFg);background:var(--chipInfoBg);
-    border-radius:999px;padding:0.04rem 0.4rem;white-space:nowrap;letter-spacing:0}
+  .mini{display:inline-block;font-size:0.71rem;font-weight:700;color:var(--chipInfoFg);background:var(--chipInfoBg);
+    border-radius:0.45rem;padding:0.1rem 0.44rem;white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.38;letter-spacing:0}
   .wtag{display:inline-block;font-size:0.7rem;font-weight:800;color:var(--tagAmberFg);background:var(--tagAmberBg);
-    border-radius:999px;padding:0.04rem 0.4rem;white-space:nowrap;letter-spacing:0;margin-left:0.2rem}
+    border-radius:999px;padding:0.04rem 0.4rem;white-space:nowrap;max-width:100%;letter-spacing:0;margin-left:0.2rem}
   .wtag.hot{color:var(--tagRedFg);background:var(--tagRedBg)}
   .row .ss .wtag:first-child{margin-left:0}
   .lgday{display:flex;align-items:center;gap:0.4rem;margin:0.85rem 0 0.3rem;padding:0 0.15rem;
@@ -468,21 +468,24 @@
   .lgday .n{font-size:0.72rem;font-weight:800;color:var(--muted2);background:var(--card2);border:1px solid var(--line);
     border-radius:999px;padding:0.02rem 0.4rem}
   .lgday:after{content:"";flex:1;height:1px;background:var(--line2)}
-  details.lg{background:var(--card);border-radius:0.9rem;box-shadow:var(--sh);margin-bottom:0.4rem;overflow:hidden}
-  details.lg>summary{display:block;padding:0.6rem 0.8rem 0.62rem;cursor:pointer;list-style:none;
-    -webkit-tap-highlight-color:transparent;min-width:0}
+  details.lg{background:var(--card);border-radius:0.9rem;box-shadow:var(--sh);margin-bottom:0.4rem;overflow:hidden;min-width:0;max-width:100%;box-sizing:border-box}
+  details.lg>summary{display:block;padding:0.62rem 0.8rem 0.64rem;cursor:pointer;list-style:none;
+    -webkit-tap-highlight-color:transparent;min-width:0;max-width:100%;box-sizing:border-box}
   details.lg>summary::-webkit-details-marker{display:none}
   details.lg[open]>summary{border-bottom:1px dashed var(--line2)}
-  .lg-top{display:flex;align-items:center;gap:0.26rem;flex-wrap:wrap;margin-bottom:0.24rem}
-  .lg-top .tm{margin-left:auto;font-size:0.72rem;font-weight:800;color:var(--muted2);white-space:nowrap}
-  .lgkind{font-size:0.7rem;font-weight:900;padding:0.1rem 0.42rem;border-radius:0.4rem;white-space:nowrap}
+  .lg-top{display:flex;align-items:center;gap:0.28rem;flex-wrap:wrap;margin-bottom:0.28rem;min-width:0;max-width:100%}
+  .lg-top .tm{margin-left:auto;font-size:0.72rem;font-weight:600;color:var(--muted2);white-space:nowrap}
+  .lgwho{display:inline-block;font-size:0.71rem;font-weight:600;color:var(--muted);background:var(--card2);
+    border:1px solid var(--line);border-radius:999px;padding:0.08rem 0.44rem;white-space:nowrap;line-height:1.35}
+  .lgkind{font-size:0.7rem;font-weight:800;padding:0.1rem 0.42rem;border-radius:0.4rem;white-space:nowrap;max-width:100%}
   .lgkind.k1{background:var(--chipInfoBg);color:var(--chipInfoFg)}
   .lgkind.k2{background:var(--tagMintBg);color:var(--tagMintFg)}
   .lgkind.k3{background:var(--tagAmberBg);color:var(--tagAmberFg)}
   .lgkind.k4{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
-  .lg-t{font-size:0.93rem;font-weight:800;line-height:1.4;letter-spacing:-.01em;overflow-wrap:anywhere}
-  .lg-m{font-size:0.76rem;color:var(--muted);font-weight:700;margin-top:0.18rem;line-height:1.45;overflow-wrap:anywhere}
-  .lg-m b{color:var(--fg);font-weight:800}
+  .lg-t{font-size:0.9rem;font-weight:400;line-height:1.48;letter-spacing:-.01em;color:var(--fg);overflow-wrap:anywhere;word-break:keep-all}
+  .lg-t b{font-weight:600}
+  .lg-m{font-size:0.76rem;color:var(--muted);font-weight:500;margin-top:0.2rem;line-height:1.45;overflow-wrap:anywhere}
+  .lg-m b{color:var(--fg);font-weight:700}
   .lg-body{padding:0.55rem 0.8rem 0.7rem;font-size:0.8rem;color:var(--muted);line-height:1.6;
     overflow-wrap:anywhere;background:var(--card2)}
   /* 문단 단위로 끊어 읽기 (2026-12-11) — \n·①②③ 항목마다 한 문단 */
@@ -2135,7 +2138,7 @@ window.LibUI = { mount: function(DATA, OV){
           '<span class="lgkind ' + logKindCls(g.kind) + '">' + esc(g.kind) + '</span>' +
           (g.lib ? libPill(g.lib) : '') +
           (g.st ? '<span class="mini">' + esc(g.st) + '</span>' : '') +
-          (g.who ? '<span class="tiny">' + esc(g.who) + '</span>' : '') +
+          (g.who ? '<span class="lgwho">' + esc(g.who) + '</span>' : '') +
           '<span class="tm">' + esc(g.tm || '') + '</span>' +
         '</div>' +
         '<div class="lg-t">' + noteHtml(g.t) + '</div>' +
