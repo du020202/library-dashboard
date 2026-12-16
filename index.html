@@ -1602,7 +1602,8 @@ window.LibUI = { mount: function(DATA, OV){
     var nLoan = (DATA.loans||[]).length;
     var nRes = (DATA.reserves||[]).length;
     var nHold = (DATA.holds||[]).length;
-    var capSum = LIBS.reduce(function(a,l){ var c = whoCap(l,'loan'); return a + (c || 0); }, 0);
+    var snHoldCap = whoCap('성남위례', 'hold') || 0;
+    var capSum = LIBS.reduce(function(a,l){ var c = whoCap(l,'loan'); return a + (c || 0); }, 0) + snHoldCap;
     var fullLibs = LIBS.filter(function(l){
       var c = whoCap(l,'reserve');
       if(!c) return false;
@@ -1614,7 +1615,11 @@ window.LibUI = { mount: function(DATA, OV){
     if(fullLibs) chips += '<button type="button" class="sumchip hot" data-jump="reserve">예약 만석 ' + fullLibs + '곳</button>';
     chips += '<button type="button" class="sumchip" data-jump="overdue">연체 ' + (DATA.overdue || 0) + '</button>';
     if(pick) chips += '<button type="button" class="sumchip" data-jump="pickup">수령 대기 ' + pick + '</button>';
-    var breakdown = LIBS.map(function(l){ return libShort(l) + ' ' + (whoCap(l,'loan') || 0); }).join(' + ');
+    var breakdown = LIBS.map(function(l){
+      var c = whoCap(l,'loan') || 0;
+      if(l === '성남위례' && snHoldCap) return '성남 ' + (c + snHoldCap) + '(자관 ' + c + '+책두레 ' + snHoldCap + ')';
+      return libShort(l) + ' ' + c;
+    }).join(' + ');
     return '<div class="card summary">' + ringBlock(nLoan, capSum) +
       '<div style="flex:1;min-width:0">' +
         '<div class="sum-row">' +
