@@ -544,7 +544,7 @@
   .selbar .sbtn{flex:1 1 auto}
   .selbar .sbtn:disabled{opacity:.45}
   .sbtns{display:flex;gap:0.3rem;flex-wrap:wrap;margin-top:0.55rem}
-  .sbtns .sbtn{min-height:2.2rem;font-size:0.8rem;color:var(--muted);padding:0.35rem 0.65rem}
+  .sbtns .sbtn{min-height:2.2rem;font-size:0.8rem;color:var(--fg);padding:0.35rem 0.65rem}
   .sbtns .sbtn.del{color:var(--bad)}
   .addform{background:var(--card);border:1px solid var(--line);border-radius:0.9rem;padding:0.8rem;
     margin-bottom:0.55rem;display:flex;flex-direction:column;gap:0.45rem}
@@ -2306,6 +2306,14 @@ window.LibUI = { mount: function(DATA, OV){
     box.innerHTML = h;
     var more = document.getElementById('more');
     if(more) more.addEventListener('click', function(){ state.limit += 30; fillSeriesList(); });
+    var cks = box.querySelectorAll('[data-ck]');
+    for(var i=0;i<cks.length;i++) cks[i].addEventListener('click', function(){ toggleSel(this.getAttribute('data-ck'), this.checked); });
+    var exB = box.querySelectorAll('[data-ex]');
+    for(var i=0;i<exB.length;i++) exB[i].addEventListener('click', function(){ excludeSeries(this.getAttribute('data-ex')); });
+    var rsB = box.querySelectorAll('[data-rs]');
+    for(var i=0;i<rsB.length;i++) rsB[i].addEventListener('click', function(){ restoreSeries(this.getAttribute('data-rs')); });
+    var dlB = box.querySelectorAll('[data-del]');
+    for(var i=0;i<dlB.length;i++) dlB[i].addEventListener('click', function(){ deleteCustom(this.getAttribute('data-del')); });
   }
 
   /* ---------------- 규칙 탭 ---------------- */
