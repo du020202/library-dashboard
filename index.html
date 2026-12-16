@@ -583,6 +583,8 @@
   /* 빗금 = 자관 대출 때문에 예약으로 쓸 수 없는 칸(성남 자관 대출+예약 6권 한도, 2026-12-16 두영 님) */
   .acc .track i.blk{background:repeating-linear-gradient(135deg,#e5e7eb,#e5e7eb 4px,#cbd5e1 4px,#cbd5e1 8px)}
   html[data-theme="dark"] .acc .track i.blk{background:repeating-linear-gradient(135deg,#334155,#334155 4px,#1e293b 4px,#1e293b 8px)}
+  .acc .track i.holdback{background:repeating-linear-gradient(135deg,#f59e0b,#f59e0b 4px,#fde68a 4px,#fde68a 8px)}
+  html[data-theme="dark"] .acc .track i.holdback{background:repeating-linear-gradient(135deg,#b45309,#b45309 4px,#78350f 4px,#78350f 8px)}
   .acc .num{font-size:0.82rem;font-weight:900;color:var(--muted);width:2.4rem;text-align:right;flex:0 0 auto}
   .acc.full .num{color:var(--warnFg)}
 
@@ -2036,15 +2038,19 @@ window.LibUI = { mount: function(DATA, OV){
         : (capN ? '1인 ' + capN + '권' : '한도 미확인');
       var rows = g.accounts.map(function(a){
         var used = (kind === 'hold') ? holdUsed(g.lib, a.who) : a.used;
+        var hb = (kind === 'hold') ? holdBack(g.lib, a.who) : 0;
+        var tot = used + hb;
         var pct = capN ? Math.min(100, Math.round(used / capN * 100)) : 0;
-        var full = capN && used >= capN;
+        var hpct = capN ? Math.min(100 - pct, Math.round(hb / capN * 100)) : 0;
+        var full = capN && tot >= capN;
         return '<div class="acc' + (full ? ' full' : '') + '">' +
           '<div class="who">' + esc(a.who) + '</div>' +
           '<div class="track' + (full ? ' warn' : '') + '">' +
             '<i style="width:' + pct + '%"></i>' +
+            (hpct ? '<i class="holdback" style="width:' + hpct + '%"></i>' : '') +
           '</div>' +
-          '<div class="num">' +
-            used + '/' + (capN || '–') + '</div></div>';
+          '<div class="num"' + (hb ? ' title="복귀중 ' + hb + '건 포함"' : '') + '>' +
+            tot + '/' + (capN || '–') + '</div></div>';
       }).join('');
       out += '<div class="lim"><div class="lh">' + libPill(g.lib) +
         '<span class="cap">' + capTxt + '</span></div>' + rows + '</div>';
