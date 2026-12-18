@@ -1057,7 +1057,7 @@ window.LibUI = { mount: function(DATA, OV){
   }
   function liveLoans(who, lib){ return (DATA.loans||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
   /* 2026-12-18 두영 님 확정: 하남위례도 성남위례처럼 자관 대출(1인 5권)과 타관 상호대차
-     (동시 신청·수령대기 1인 2권 · 누적 대출 최대 5권)가 별도 한도다(12/16 손숲 자관 4 + 상호대차 3 = 7권 실측).
+     (동시 신청·수령대기 1인 2권 · 누적 대출 최대 5권)가 별도 한도다(12/16 자관 4 + 상호대차 3 = 7권 동시 대출 실측).
      두 도서관은 자관 대출 계산에서 대출 중 상호대차(x.hold)를 빼고 자관 대출만 센다. */
   function sepHoldLib(lib){ return lib === '성남위례' || lib === '하남위례'; }
   function ownLoans(who, lib){
