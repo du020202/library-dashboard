@@ -1056,11 +1056,15 @@ window.LibUI = { mount: function(DATA, OV){
     return c ? c * 3 : null;
   }
   function liveLoans(who, lib){ return (DATA.loans||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
+  /* 2026-12-18 두영 님 확정: 하남위례도 성남위례처럼 자관 대출(1인 5권)과 타관 상호대차
+     (동시 신청·수령대기 1인 2권 · 누적 대출 최대 5권)가 별도 한도다(12/16 손숲 자관 4 + 상호대차 3 = 7권 실측).
+     두 도서관은 자관 대출 계산에서 대출 중 상호대차(x.hold)를 빼고 자관 대출만 센다. */
+  function sepHoldLib(lib){ return lib === '성남위례' || lib === '하남위례'; }
   function ownLoans(who, lib){
-    return liveLoans(who, lib).filter(function(x){ return lib === '성남위례' ? !x.hold : true; });
+    return liveLoans(who, lib).filter(function(x){ return sepHoldLib(lib) ? !x.hold : true; });
   }
   function ownLoansLib(lib){
-    return (DATA.loans||[]).filter(function(x){ return x.lib === lib && (lib === '성남위례' ? !x.hold : true); });
+    return (DATA.loans||[]).filter(function(x){ return x.lib === lib && (sepHoldLib(lib) ? !x.hold : true); });
   }
   function liveRes(who, lib){ return (DATA.reserves||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
   function liveHolds(who, lib){ return (DATA.holds||[]).filter(function(x){ return x.who === who && x.lib === lib; }); }
@@ -1180,14 +1184,15 @@ window.LibUI = { mount: function(DATA, OV){
       var accts = whos.map(function(who){
         var nLoan = ownLoans(who, lib).length;
         var pk = libPick.filter(function(p){ return p.who === who; });
-        var pkCap = (lib === '성남위례') ? pk.filter(function(p){ return p.kind !== '상호대차'; }) : pk;
+        var pkCap = sepHoldLib(lib) ? pk.filter(function(p){ return p.kind !== '상호대차'; }) : pk;
         var others = [];
         (DATA.loans || []).forEach(function(x){
           if(x.lib === lib && x.who !== who) others.push(retBookKey(x.t));
         });
         var nDup = pkCap.filter(function(p){ return others.indexOf(retBookKey(p.t)) >= 0; }).length;
         /* 2026-12-10 두영 님 제보: 수령 대기 0권인데 '2권 반납 필요'가 뜨던 버그.
-           2026-12-16 두영 님 확정: 성남위례는 자관 6권과 타관 책두레 6건이 별도 한도이므로 자관 대출+자관 예약 도착분만 본다. */
+           2026-12-16 두영 님 확정: 성남위례는 자관 6권과 타관 책두레 6건이 별도 한도이므로 자관 대출+자관 예약 도착분만 본다.
+           2026-12-18 두영 님 확정: 하남위례도 자관 5권과 타관 상호대차가 별도 한도이므로 자관 대출+자관 예약 도착분만 5권과 대조한다. */
         var hasPick = pkCap.length > 0;
         var need = (hasPick && cap) ? Math.max(0, nLoan + pkCap.length - cap) : 0;
         var needDup = (hasPick && cap) ? Math.max(0, nLoan + pkCap.length - nDup - cap) : 0;
@@ -1681,7 +1686,7 @@ window.LibUI = { mount: function(DATA, OV){
       var hc = holdUsedLib(lib) + hb;       /* 계정별 한도와 같은 셈(성남=대출중 포함 · 하남=신청 기준) + 복귀중 */
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
       /* 2026-12-10 두영 님: 도서관 카드 머리 칩('예약 9/9'·'여유')은 없앤다 — 이름과 › 화살표만 */
-      var rows = metricRow(lib === '성남위례' ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
+      var rows = metricRow(sepHoldLib(lib) ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
       if(hcap) rows += metricRow('상호대차', hc, hcap, null, {hatch: hb});
       /* 3곳 모두 비치중 줄 — 누르면 아래 '바로 빌릴 수 있어요' 의 그 도서관 목록이 펼쳐진다 */
       rows += metricRow('비치중', availQty(lib), null, '권',
@@ -1701,7 +1706,7 @@ window.LibUI = { mount: function(DATA, OV){
         var hc = holdUsed(lib, who) + hbw;
         totL += totLc; totR += rc; totH += hc;
         var lcap = capOf(lib,'loan'), rcap = capOf(lib,'reserve'), hcap = capOf(lib,'hold');
-        var pick = (lib === '성남위례')
+        var pick = sepHoldLib(lib)
           ? pickupByLibWho(lib, who).filter(function(p){ return p.kind !== '상호대차'; }).length
           : pickupByLibWho(lib, who).length;
         var tags = '';
@@ -1710,7 +1715,7 @@ window.LibUI = { mount: function(DATA, OV){
         if(lcap && lc + pick > lcap){
           tags += '<span class="chip full">받으면 ' + (lc + pick) + '/' + lcap + ' 초과</span>';
         }
-        var rows = metricRow(lib === '성남위례' ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
+        var rows = metricRow(sepHoldLib(lib) ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
         if(hcap) rows += metricRow('상호대차', hc, hcap, null, {hatch: hbw});
         return '<div class="p-lib"><div class="p-libh">' + libDot(lib) + esc(lib) + tags + '</div>' + rows + '</div>';
       }).join('');
