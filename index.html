@@ -1716,8 +1716,11 @@ window.LibUI = { mount: function(DATA, OV){
     var nLoan = (DATA.loans||[]).length;
     var nRes = (DATA.reserves||[]).length;
     var nHold = (DATA.holds||[]).length;
-    var snHoldCap = whoCap('성남위례', 'hold') || 0;
-    var capSum = LIBS.reduce(function(a,l){ var c = whoCap(l,'loan'); return a + (c || 0); }, 0) + snHoldCap;
+    /* 2026-12-20 두영 님 — 성남·하남은 자관 대출 한도와 상호대차(책두레) 한도가 별도라
+       전체 한도 = 성남 자관 18+책두레 18=36 · 하남 자관 15+상호대차 15=30 · 래미안 15 → 81권.
+       요약 줄은 괄호 없이 '성남 36 + 하남 30 + 래미안 15' 로 적는다. */
+    function holdCapOf(l){ return sepHoldLib(l) ? (whoCap(l, 'hold') || 0) : 0; }
+    var capSum = LIBS.reduce(function(a,l){ var c = whoCap(l,'loan') || 0; return a + c + holdCapOf(l); }, 0);
     var fullLibs = LIBS.filter(function(l){
       var c = whoCap(l,'reserve');
       if(!c) return false;
@@ -1730,8 +1733,7 @@ window.LibUI = { mount: function(DATA, OV){
     chips += '<button type="button" class="sumchip" data-jump="overdue">연체 ' + (DATA.overdue || 0) + '</button>';
     if(pick) chips += '<button type="button" class="sumchip" data-jump="pickup">수령 대기 ' + pick + '</button>';
     var breakdown = LIBS.map(function(l){
-      var c = whoCap(l,'loan') || 0;
-      if(l === '성남위례' && snHoldCap) return '성남 ' + (c + snHoldCap) + '(자관 ' + c + '+책두레 ' + snHoldCap + ')';
+      var c = (whoCap(l,'loan') || 0) + holdCapOf(l);
       return libShort(l) + ' ' + c;
     }).join(' + ');
     return '<div class="card summary">' + ringBlock(nLoan, capSum) +
