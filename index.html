@@ -1040,7 +1040,7 @@ window.LibUI = { mount: function(DATA, OV){
   }
   function capMap(){
     if(DATA.caps) return DATA.caps;
-    return {'성남위례':{loan:6,reserve:3,hold:3,holdTotal:6}, '하남위례':{loan:5,reserve:2,hold:2},
+    return {'성남위례':{loan:6,reserve:3,hold:3,holdTotal:6}, '하남위례':{loan:5,reserve:2,hold:5,holdBasis:'loan+request',holdTotal:15,holdConcurrent:2},
             '위례래미안':{loan:5,reserve:null,hold:null}};
   }
   function capOf(lib, kind){
@@ -1326,10 +1326,66 @@ window.LibUI = { mount: function(DATA, OV){
   }
   function exBtn(t){ return '<button class="exbtn" data-ex="' + esc(t) + '">제외</button>'; }
   function normName(s){ return String(s == null ? '' : s).replace(/[\s\.·]/g, '').toLowerCase(); }
-  /* 제외 판정은 시리즈 이름 앞부분이 정확히 같은 경우만 한다 — 앞 괄호 부제 '(...)'·'[...]'를
-     떼고 비교하지 않는다. '(만화로 보는) 그리스 로마 신화'는 '그리스 로마 신화'와 별개 시리즈다. */
+  /* 2026-12-20 두영 님: 「바로 빌릴 수 있어요」 [제외]는 책 1권이 아니라 그 책이 속한 시리즈 전체를 제외한다.
+     기존 규칙 그대로 앞 괄호 부제 '(...)'·'[...]'를 무조건 떼고 접두 비교하지 않는다 —
+     '(만화로 보는) 그리스 로마 신화'는 '그리스 로마 신화'와 별개 시리즈다.
+     ① 원 제목 그대로 seriesSource()의 s.name과 정확/접두 매칭(가장 긴 s.name)
+     ② ①이 없을 때만 괄호 부제를 뗀 나머지('(K-히어로 판타지) 똥볶이 할멈 8…' → '똥볶이 할멈 8…')로 다시 찾되,
+        그 시리즈 이름이 seriesSource() 전체에서 단 하나의 시리즈에만 걸릴 때만 채택한다.
+        ('그리스 로마 신화'처럼 여러 시리즈에 걸치는 기본명은 모호하므로 매칭하지 않는다.)
+        괄호가 시리즈 이름 쪽에만 붙은 경우도 같은 유일성 규칙으로 맞춘다.
+     ③ 항목에 series 힌트가 있으면 그 이름이 시리즈 목록에 실제로 있을 때 그것.
+     못 찾으면 '' — 호출부는 책 제목 그대로 폴백. */
+  function seriesNoBr(s){ return normName(String(s == null ? '' : s).replace(/[\(\)\[\]]/g, '')); }
+  function seriesCoreCount(core, src){
+    var c = seriesNoBr(core), n = 0, i;
+    if(!c) return 0;
+    for(i = 0; i < src.length; i++){ if(seriesNoBr(src[i].name).indexOf(c) >= 0) n++; }
+    return n;
+  }
+  function seriesUniqPick(rest, src){
+    var nr = normName(rest), pick = '', i, nm, n;
+    if(!nr) return '';
+    for(i = 0; i < src.length; i++){
+      nm = src[i].name; n = normName(nm);
+      if(n && (nr === n || nr.indexOf(n) === 0) && (!pick || n.length > normName(pick).length)) pick = nm;
+    }
+    if(!pick) return '';
+    return seriesCoreCount(pick, src) === 1 ? pick : '';
+  }
+  function seriesNameOf(t, hint){
+    var src = seriesSource(), s = String(t == null ? '' : t), nt = normName(s), i, nm, n, best = '', m, u;
+    if(!nt) return '';
+    for(i = 0; i < src.length; i++){
+      nm = src[i].name; n = normName(nm);
+      if(n && (nt === n || nt.indexOf(n) === 0) && n.length > normName(best).length) best = nm;
+    }
+    if(best) return best;
+    m = /^\s*[\(\[]([^\)\]]*)[\)\]]\s*(.+)$/.exec(s);
+    if(m){
+      u = seriesUniqPick(m[2], src);
+      if(u) return u;
+    } else {
+      for(i = 0; i < src.length; i++){
+        nm = src[i].name;
+        if(!nm || !/^\s*[\(\[]/.test(nm)) continue;
+        n = seriesNoBr(nm);
+        if(n && (nt === n || nt.indexOf(n) === 0) && seriesCoreCount(n, src) === 1) return nm;
+      }
+    }
+    if(hint){
+      n = normName(hint);
+      for(i = 0; i < src.length; i++){ if(normName(src[i].name) === n) return src[i].name; }
+    }
+    return '';
+  }
+  /* 제외 판정 — 책 제목 자체가 제외 목록에 있거나, 제목이 제외된 이름으로 시작하거나,
+     그 책이 속한 모니터링 시리즈(seriesNameOf)가 제외돼 있으면 숨긴다.
+     '(만화로 보는) 그리스 로마 신화'는 '그리스 로마 신화' 제외에 걸리지 않는다(위 매칭 규칙). */
   function isTodoHidden(t){
     if(excluded.indexOf(t) >= 0) return true;
+    var ms = seriesNameOf(t);
+    if(ms && isExcluded(ms)) return true;
     var nt = normName(t);
     for(var i = 0; i < excluded.length; i++){
       var nm = normName(excluded[i]);
@@ -1683,7 +1739,7 @@ window.LibUI = { mount: function(DATA, OV){
       var lc = ownLoansLib(lib).length;
       var rc = (DATA.reserves||[]).filter(function(x){ return x.lib === lib; }).length;
       var hb = holdBack(lib);               /* 복귀중 — 한도는 세지만 대출 중이 아니라 빗금구간 */
-      var hc = holdUsedLib(lib) + hb;       /* 계정별 한도와 같은 셈(성남=대출중 포함 · 하남=신청 기준) + 복귀중 */
+      var hc = holdUsedLib(lib) + hb;       /* 계정별 한도와 같은 셈(성남·하남=대출중 포함, 2026-12-20 누적 기준) + 복귀중 */
       var lcap = whoCap(lib,'loan'), rcap = whoCap(lib,'reserve'), hcap = whoCap(lib,'hold');
       /* 2026-12-10 두영 님: 도서관 카드 머리 칩('예약 9/9'·'여유')은 없앤다 — 이름과 › 화살표만 */
       var rows = metricRow(sepHoldLib(lib) ? '자관 대출' : '대출', lc, lcap) + metricRow('예약', rc, rcap);
@@ -1739,7 +1795,7 @@ window.LibUI = { mount: function(DATA, OV){
       var q = qtyOf(a);
       list += '<div class="tl-row"><div class="tl-t">' + esc(a.t) + '</div>' +
         '<div class="tl-m">비치중' + (q > 1 ? ' · ' + q + '권' : '') + ' · 지금 대출 가능</div>' +
-        exBtn(a.t) + '</div>';
+        exBtn(seriesNameOf(a.t, a.series || a.sn) || a.t) + '</div>';
     });
     if(!list) list = '<div class="tl-row"><div class="tl-m">지금은 바로 빌릴 책이 없어요.</div></div>';
     return list;
@@ -2017,8 +2073,9 @@ window.LibUI = { mount: function(DATA, OV){
     return n;
   }
   /* 상호대차 사용량: 기본은 대출 중 책두레 + 진행중 신청.
-     하남위례는 '최대 신청건수' 한도라 대출로 넘어간 책은 빼고 신청분만 센다(caps[lib].holdBasis).
-     홈 도서관·사람별 카드의 상호대차 막대도 이 숫자를 쓰야 한도와 앞뒤가 맞는다. */
+     2026-12-20 두영 님 지시로 하남위례도 성남위례처럼 누적 대출 한도(1인 5건·3계정 15건) 기준(holdBasis='loan+request')으로 센다.
+     동시 신청·수령대기 한도(1인 2건)는 holdConcurrentUsed로 따로 세어 한도 카드에 보조 표기한다.
+     홈 도서관·사람별 카드의 상호대차 막대도 이 숫자를 써야 한도와 앞뒤가 맞는다. */
   function holdUsed(lib, who){
     var n = holdPendingCount(lib, who);
     if(holdBasis(lib) !== 'request') n += holdLoanCount(lib, who);
@@ -2027,6 +2084,12 @@ window.LibUI = { mount: function(DATA, OV){
   function holdUsedLib(lib){
     var ws = whoList(), n = 0, i;
     for(i=0;i<ws.length;i++) n += holdUsed(lib, ws[i]);
+    return n;
+  }
+  /* 동시 신청·수령대기 칸(하남위례 1인 2건) — 진행중 신청(신청·요청중·발송·입수)만 센다 */
+  function holdConcurrentUsed(lib){
+    var ws = whoList(), n = 0, i;
+    for(i=0;i<ws.length;i++) n += holdPendingCount(lib, ws[i]);
     return n;
   }
   /* 복귀중 — 이미 반납해 타관으로 돌아가는 중인 건. 한도(진행중)에는 들어가지만
@@ -2046,6 +2109,13 @@ window.LibUI = { mount: function(DATA, OV){
       var capTxt = (kind === 'hold')
         ? '1인 ' + capN + '건 · ' + (holdBasis(g.lib) === 'request' ? '신청 기준' : '대출중 포함')
         : (capN ? '1인 ' + capN + '권' : '한도 미확인');
+      if(kind === 'hold'){
+        var hm = capMap()[g.lib] || {};
+        if(hm.holdConcurrent){
+          var concCap = hm.holdConcurrent * ((g.accounts || []).length || 1);
+          capTxt += ' (동시 신청 ' + holdConcurrentUsed(g.lib) + '/' + concCap + ')';
+        }
+      }
       var rows = g.accounts.map(function(a){
         var used = (kind === 'hold') ? holdUsed(g.lib, a.who) : a.used;
         var hb = (kind === 'hold') ? holdBack(g.lib, a.who) : 0;
