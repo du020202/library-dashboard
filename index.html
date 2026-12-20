@@ -353,6 +353,10 @@
   .tl-t{font-size:0.84rem;font-weight:800;color:var(--fg);line-height:1.4;overflow-wrap:anywhere}
   .tl-m{grid-column:1;font-size:0.74rem;font-weight:700;color:var(--muted2);line-height:1.4}
   .tl-row .exbtn{grid-column:2;grid-row:1 / span 2;align-self:center}
+  /* 수령 대기 행 [취소]·[제외] 두 버튼 묶음 (2026-12-20) */
+  .tl-act{grid-column:2;grid-row:1 / span 2;align-self:center;display:flex;gap:0.28rem;flex-wrap:wrap;justify-content:flex-end}
+  .tl-act:empty{display:none}
+  .cx-on{color:var(--hotFg);font-weight:800}
   .hintline{font-size:0.76rem;color:var(--muted2);font-weight:700;margin:0.45rem 0.1rem 0}
 
   /* ---------------- 주간 캘린더 ---------------- */
@@ -433,6 +437,8 @@
     color:var(--muted2);border-radius:0.5rem;font-size:0.78rem;font-weight:800;font-family:inherit;
     cursor:pointer;line-height:1.2}
   .exbtn:active{background:var(--card2)}
+  .exbtn.on{background:var(--hotBg);color:var(--hotFg);border-color:var(--hotBg)}
+  .exbtn[disabled]{opacity:.75;cursor:default}
   .head .ck{flex:0 0 auto;width:1.35rem;height:1.35rem;margin:0 0.15rem 0 0;accent-color:var(--accent);cursor:pointer}
 
   .dday{display:inline-block;font-weight:800;font-size:0.79rem;border-radius:999px;
@@ -1325,6 +1331,47 @@ window.LibUI = { mount: function(DATA, OV){
     return h + '</div>';
   }
   function exBtn(t){ return '<button class="exbtn" data-ex="' + esc(t) + '">제외</button>'; }
+  /* ── 수령 대기 카드 [취소]·[제외] (2026-12-20 두영 님 지시) ─────────────────────
+     [취소] = 사이트에서 바로 취소하지 않고 overrides.cancelRequests 에 요청만 남긴다.
+              정기 점검(10:00·14:00·19:00)이 읽어 처리한다 — {lib, who, t, kind, requestedAt}.
+              다시 누르면 철회(토글). [제외] = 그 책이 속한 시리즈를 excluded 에 넣는다(기존 exBtn 재사용).
+              이미 제외된 시리즈면 '제외됨' 으로 표시하고 중복 등록하지 않는다. */
+  function cancelReqKey(lib, who, t, kind){ return [lib || '', who || '', t || '', kind || ''].join('|'); }
+  function findCancelRequest(lib, who, t, kind){
+    var k = cancelReqKey(lib, who, t, kind);
+    for(var i = 0; i < cancelRequests.length; i++){
+      var c = cancelRequests[i] || {};
+      if(cancelReqKey(c.lib, c.who, c.t, c.kind) === k) return c;
+    }
+    return null;
+  }
+  function cancelBtnHtml(p){
+    var cr = findCancelRequest(p.lib, p.who, p.t, p.kind);
+    return '<button type="button" class="exbtn canc' + (cr ? ' on' : '') + '" data-cancel="1"' +
+      ' data-clib="' + esc(p.lib || '') + '" data-cwho="' + esc(p.who || '') + '"' +
+      ' data-ct="' + esc(p.t || '') + '" data-ckind="' + esc(p.kind || '') + '"' +
+      ' aria-pressed="' + (cr ? 'true' : 'false') + '">' + (cr ? '취소 요청됨' : '취소') + '</button>';
+  }
+  function pickupExBtn(p){
+    var nm = seriesNameOf(p.t, p.series || p.sn) || p.t;
+    if(isExcluded(nm)) return '<button type="button" class="exbtn on" disabled aria-pressed="true">제외됨</button>';
+    return exBtn(nm);
+  }
+  function toggleCancelRequest(lib, who, t, kind){
+    if(!canEdit()) return;
+    var k = cancelReqKey(lib, who, t, kind), idx = -1, i;
+    for(i = 0; i < cancelRequests.length; i++){
+      var c = cancelRequests[i] || {};
+      if(cancelReqKey(c.lib, c.who, c.t, c.kind) === k){ idx = i; break; }
+    }
+    if(idx >= 0){ cancelRequests.splice(idx, 1); toast('취소 요청을 철회했습니다'); }
+    else {
+      cancelRequests.push({lib:lib || '', who:who || '', t:t || '', kind:kind || '', requestedAt:new Date().toISOString()});
+      toast('취소 요청 등록 · 정기점검 때 처리합니다');
+    }
+    saveCancelRequests();
+    render();
+  }
   function normName(s){ return String(s == null ? '' : s).replace(/[\s\.·]/g, '').toLowerCase(); }
   /* 2026-12-20 두영 님: 「바로 빌릴 수 있어요」 [제외]는 책 1권이 아니라 그 책이 속한 시리즈 전체를 제외한다.
      기존 규칙 그대로 앞 괄호 부제 '(...)'·'[...]'를 무조건 떼고 접두 비교하지 않는다 —
@@ -1414,6 +1461,7 @@ window.LibUI = { mount: function(DATA, OV){
   var EXCL_KEY = 'libdash-excluded-series';
   var READ_KEY = 'libdash-read-books';
   var UNREAD_KEY = 'libdash-unread-books';
+  var CANCEL_KEY = 'libdash-cancel-requests';
   var BY_KEY = 'libdash-by';
   function readArr(key){
     try{
@@ -1427,19 +1475,24 @@ window.LibUI = { mount: function(DATA, OV){
   var excluded = (OV && OV.excluded) ? OV.excluded.slice() : readArr(EXCL_KEY);
   var readBooks = (OV && OV.readBooks) ? OV.readBooks.slice() : readArr(READ_KEY);
   var unreadBooks = (OV && OV.unreadBooks) ? OV.unreadBooks.slice() : readArr(UNREAD_KEY);
+  /* 수령 대기 [취소] 요청 — 정기 점검 때 처리할 목록 [{lib, who, t, kind, requestedAt}] */
+  var cancelRequests = (OV && OV.cancelRequests) ? OV.cancelRequests.slice() : readArr(CANCEL_KEY);
   function persistOverrides(){
     try{
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
       localStorage.setItem(EXCL_KEY, JSON.stringify(excluded));
       localStorage.setItem(READ_KEY, JSON.stringify(readBooks));
       localStorage.setItem(UNREAD_KEY, JSON.stringify(unreadBooks));
+      localStorage.setItem(CANCEL_KEY, JSON.stringify(cancelRequests));
     }catch(e){}
     try{ if(window.LibSync) window.LibSync.changed({excluded:excluded, added:custom,
-                                                     readBooks:readBooks, unreadBooks:unreadBooks}); }catch(e){}
+                                                     readBooks:readBooks, unreadBooks:unreadBooks,
+                                                     cancelRequests:cancelRequests}); }catch(e){}
   }
   function saveCustom(){ persistOverrides(); }
   function saveExcluded(){ persistOverrides(); }
   function saveRead(){ persistOverrides(); }
+  function saveCancelRequests(){ persistOverrides(); }
   try{ var bySaved = localStorage.getItem(BY_KEY); if(bySaved === 'who' || bySaved === 'lib') state.by = bySaved; }catch(e){}
   function saveBy(){ try{ localStorage.setItem(BY_KEY, state.by); }catch(e){} }
   function isExcluded(n){ return excluded.indexOf(n) >= 0; }
@@ -1791,9 +1844,12 @@ window.LibUI = { mount: function(DATA, OV){
   function tileListHtml(lib){
     var pk = pickupByLib(lib), av = availByLib(lib), list = '';
     pk.forEach(function(p){
+      var cr = findCancelRequest(p.lib, p.who, p.t, p.kind);
       list += '<div class="tl-row"><div class="tl-t">' + esc(p.t) + '</div>' +
         '<div class="tl-m">' + esc(p.kind) + ' ' + esc(p.tag) + ' · ' + esc(p.who) + ' · ' +
-        esc(p.until ? md(p.until) + '까지' : deadlineHint(p.note)) + '</div></div>';
+        esc(p.until ? md(p.until) + '까지' : deadlineHint(p.note)) +
+        (cr ? ' · <b class="cx-on">취소 요청됨 · 정기점검 시 처리</b>' : '') + '</div>' +
+        '<div class="tl-act">' + cancelBtnHtml(p) + pickupExBtn(p) + '</div></div>';
     });
     av.forEach(function(a){
       var q = qtyOf(a);
@@ -2214,9 +2270,12 @@ window.LibUI = { mount: function(DATA, OV){
       if(pickupReturnRows().length) h += pickupReturnPanel();
       h += pick.length ? '<div class="cardgrid">' + pick.map(function(p){
         var un = untilOf(p);
+        var cr = findCancelRequest(p.lib, p.who, p.t, p.kind);
         var top = libPill(p.lib) + '<span class="dday ' + (un ? ddayClass(days(un)) : 'warn') + '">' + esc(p.kind) + ' ' + esc(p.tag) + '</span>' +
           (un ? '<span class="tiny">' + mdw(un) + '까지</span>' : '<span class="tiny">' + esc(deadlineHint(p.note)) + '</span>');
-        return rowCard(p.t, top, '<b>' + esc(p.who) + '</b>');
+        var meta = '<b>' + esc(p.who) + '</b>' +
+          (cr ? ' <span class="wtag hot">취소 요청됨 · 정기점검 시 처리</span>' : '');
+        return rowCard(p.t, top, meta, '', cancelBtnHtml(p) + pickupExBtn(p));
       }).join('') + '</div>' : '<div class="empty">지금 수령 대기 중인 책이 없습니다</div>';
     }
     if(lk === 'all' || lk === 'loan'){
@@ -3117,6 +3176,12 @@ window.LibUI = { mount: function(DATA, OV){
     });
     /* 주간 달력 — 날짜 선택 · 주 이동(버튼·좌우 스와이프) */
     bindCalendar();
+    /* 수령 대기 [취소] — 홈 '바로 빌릴 수 있어요' 펼침 목록과 대출·예약 탭 수령 대기 카드 공용 */
+    var cxB = document.querySelectorAll('[data-cancel]');
+    for(i=0;i<cxB.length;i++) cxB[i].addEventListener('click', function(){
+      toggleCancelRequest(this.getAttribute('data-clib'), this.getAttribute('data-cwho'),
+                          this.getAttribute('data-ct'), this.getAttribute('data-ckind'));
+    });
     /* 할 일 항목 제외 */
     if(state.tab === 'todo' || state.tab === 'recs' || state.tab === 'newb'){
       var tex = document.querySelectorAll('[data-ex]');
@@ -3228,6 +3293,7 @@ window.LibUI = { mount: function(DATA, OV){
       excluded = (o && o.excluded) ? o.excluded.slice() : [];
       readBooks = (o && o.readBooks) ? o.readBooks.slice() : [];
       unreadBooks = (o && o.unreadBooks) ? o.unreadBooks.slice() : [];
+      cancelRequests = (o && o.cancelRequests) ? o.cancelRequests.slice() : readArr(CANCEL_KEY);
       state.sel = {}; state.q = ''; state.limit = 24; state.selMode = false; state.addOpen = false;
       $('#asof').textContent = DATA.asOf;
       var _sl = document.getElementById('subline');
@@ -3350,6 +3416,7 @@ window.LibUI = { mount: function(DATA, OV){
   function saveLocalOv(ov, dirty){
     lsSet(K_OV, JSON.stringify({excluded:ov.excluded || [], added:ov.added || [],
                                 readBooks:ov.readBooks || [], unreadBooks:ov.unreadBooks || [],
+                                cancelRequests:ov.cancelRequests || [],
                                 dirty:!!dirty, at:new Date().toISOString()}));
   }
 
@@ -3441,7 +3508,8 @@ window.LibUI = { mount: function(DATA, OV){
   var pushBusy = false, pushNext = null;
   function queuePush(ov){
     pushNext = {excluded:ov.excluded.slice(), added:ov.added.slice(),
-                readBooks:(ov.readBooks || []).slice(), unreadBooks:(ov.unreadBooks || []).slice()};
+                readBooks:(ov.readBooks || []).slice(), unreadBooks:(ov.unreadBooks || []).slice(),
+                cancelRequests:(ov.cancelRequests || []).slice()};
     if(!pushBusy) runPush();
   }
   function runPush(){
@@ -3456,7 +3524,7 @@ window.LibUI = { mount: function(DATA, OV){
     var ov = pushNext; pushNext = null;
     var env, content;
     var body = {excluded:ov.excluded, added:ov.added, readBooks:ov.readBooks, unreadBooks:ov.unreadBooks,
-                savedAt:new Date().toISOString()};
+                cancelRequests:ov.cancelRequests || [], savedAt:new Date().toISOString()};
     pill('저장 중…');
     syncState('저장 중…');
     (S.key ? encryptWithKey(body, S.key, AAD_OV) : encryptJson(body, S.pin)).then(function(e){
@@ -3520,9 +3588,10 @@ window.LibUI = { mount: function(DATA, OV){
     pushNow: function(){
       if(!S.pin) return say('먼저 잠금을 풀어 주세요');
       if(!getPat()) return say('⚙️ 동기화 토큰을 먼저 등록해 주세요');
-      var ov = readLocalOv() || {excluded:[], added:[], readBooks:[], unreadBooks:[]};
+      var ov = readLocalOv() || {excluded:[], added:[], readBooks:[], unreadBooks:[], cancelRequests:[]};
       queuePush({excluded:ov.excluded || [], added:ov.added || [],
-                 readBooks:ov.readBooks || [], unreadBooks:ov.unreadBooks || []});
+                 readBooks:ov.readBooks || [], unreadBooks:ov.unreadBooks || [],
+                 cancelRequests:ov.cancelRequests || []});
     }
   };
 
@@ -3570,21 +3639,24 @@ window.LibUI = { mount: function(DATA, OV){
         st.broken = true; st.remote = null;              /* 못 읽은 원격 파일 — 빈 목록으로 덮어쓰지 않는다 */
       });
     }).then(function(){
-      var ov = {excluded:[], added:[], readBooks:[], unreadBooks:[]};
+      var ov = {excluded:[], added:[], readBooks:[], unreadBooks:[], cancelRequests:[]};
       if(st.remote){
         if(st.remote.excluded) ov.excluded = st.remote.excluded.slice();
         if(st.remote.added) ov.added = st.remote.added.slice();
         if(st.remote.readBooks) ov.readBooks = st.remote.readBooks.slice();
         if(st.remote.unreadBooks) ov.unreadBooks = st.remote.unreadBooks.slice();
+        if(st.remote.cancelRequests) ov.cancelRequests = st.remote.cancelRequests.slice();
       }
       var local = readLocalOv();
       S.ovBroken = st.broken;
       if(st.broken){
         if(local) ov = {excluded:(local.excluded || []).slice(), added:(local.added || []).slice(),
-                        readBooks:(local.readBooks || []).slice(), unreadBooks:(local.unreadBooks || []).slice()};
+                        readBooks:(local.readBooks || []).slice(), unreadBooks:(local.unreadBooks || []).slice(),
+                        cancelRequests:(local.cancelRequests || []).slice()};
       } else if(local && local.dirty){  /* 아직 못 올린 변경이 있으면 그것을 우선 */
         ov = {excluded:local.excluded || [], added:local.added || [],
-              readBooks:local.readBooks || [], unreadBooks:local.unreadBooks || []};
+              readBooks:local.readBooks || [], unreadBooks:local.unreadBooks || [],
+              cancelRequests:local.cancelRequests || []};
         S.retryPush = true;
       } else {
         saveLocalOv(ov, false);
@@ -3720,7 +3792,8 @@ window.LibUI = { mount: function(DATA, OV){
         say('동기화 토큰 등록 완료 ✓');
         var ov = readLocalOv();
         if(ov) queuePush({excluded:ov.excluded || [], added:ov.added || [],
-                          readBooks:ov.readBooks || [], unreadBooks:ov.unreadBooks || []});
+                          readBooks:ov.readBooks || [], unreadBooks:ov.unreadBooks || [],
+                          cancelRequests:ov.cancelRequests || []});
       })
       .catch(function(err){
         lsDel(K_PAT);
