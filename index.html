@@ -2046,15 +2046,19 @@ window.LibUI = { mount: function(DATA, OV){
     h += '<div class="frow" style="margin-top:0.3rem">' + whos.map(function(w){
       return '<button class="chipbtn' + (state.who === w ? ' on' : '') + '" data-who="' + w + '">' + w + '</button>';
     }).join('') + '</div>';
-    var kinds = [{k:'all', l:'전체'}, {k:'loan', l:'대출중'}, {k:'reserve', l:'예약'}, {k:'hold', l:'상호대차'}, {k:'pickup', l:'수령 대기'}, {k:'overdue', l:'연체'}];
+    var kinds = [{k:'all', l:'전체'}, {k:'loan', l:'대출중'}, {k:'reserve', l:'예약'}, {k:'hold', l:'상호대차'}, {k:'pickup', l:'수령 대기'}, {k:'available', l:'비치중'}, {k:'overdue', l:'연체'}];
     h += '<div class="frow" style="margin-top:0.3rem">' + kinds.map(function(x){
       return '<button class="chipbtn' + (state.loanKind === x.k ? ' on' : '') + '" data-lkind="' + x.k + '">' + x.l + '</button>';
     }).join('') + '</div>';
     h += '</div>';
     return h;
   }
-  function match(x){
+  function matchLib(x){
     if(state.lib !== '전체' && String(x.lib).indexOf(state.lib.replace('위례','')) < 0) return false;
+    return true;
+  }
+  function match(x){
+    if(!matchLib(x)) return false;
     if(state.who !== '전체' && x.who !== state.who) return false;
     return true;
   }
@@ -2169,6 +2173,28 @@ window.LibUI = { mount: function(DATA, OV){
     var lk = state.loanKind || 'all';
 
     var h = renderFilters();
+    /* 2026-12-20 두영 님: '비치중' 칩 — 홈으로 돌아가지 않고 서가 비치중 목록을 바로 본다.
+       비치중은 개인 계정에 묶인 책이 아니라 도서관 필터(state.lib)만 적용하고 계정 필터(state.who)는 무시한다.
+       제외된 시리즈·도서는 홈 '바로 빌릴 수 있어요'와 같은 isTodoHidden() 기준으로 숨긴다. */
+    if(lk === 'available'){
+      var avAll = (DATA.available || []).filter(matchLib);
+      var avList = avAll.filter(function(a){ return !isTodoHidden(a.t); });
+      var avHidden = avAll.length - avList.length;
+      var avHint = '지금 서가에 있음';
+      if(state.lib !== '전체') avHint = esc(state.lib) + ' · 지금 서가에 있음';
+      if(state.who !== '전체') avHint = (state.lib !== '전체' ? esc(state.lib) + ' · ' : '') + '도서관 필터 적용 · 지금 서가에 있음';
+      h += '<div class="sec" id="sec-available"><h2>비치중</h2><span class="n">' + avList.length + '</span>' +
+        '<span class="hint">' + avHint + '</span></div>';
+      if(avHidden){
+        h += '<div class="callout"><span class="ic">🙈</span><div>제외한 <b>' + avHidden + '건</b>은 숨겼습니다. ' +
+          (canEdit() ? '시리즈 탭 <b>제외됨</b> 칩에서 다시 포함할 수 있어요.' : '') + '</div></div>';
+      }
+      h += avList.length ? '<div class="cardgrid">' + avList.map(function(a){
+        var q = qtyOf(a);
+        var top = libPill(a.lib) + '<span class="dday ok">비치중' + (q > 1 ? ' · ' + q + '권' : '') + '</span>';
+        return rowCard(a.t, top, '지금 대출 가능', '', exBtn(seriesNameOf(a.t, a.series || a.sn) || a.t));
+      }).join('') + '</div>' : '<div class="empty">지금은 바로 빌릴 책이 없습니다</div>';
+    }
     if(lk === 'overdue'){
       var ov = loans.filter(function(l){ return days(l.due) < 0; });
       h += '<div class="sec" id="sec-overdue"><h2>연체</h2><span class="n">' + ov.length + '</span><span class="hint">반납예정일 경과</span></div>';
@@ -3122,6 +3148,9 @@ window.LibUI = { mount: function(DATA, OV){
       for(i=0;i<wb.length;i++) wb[i].addEventListener('click', function(){ state.who = this.getAttribute('data-who'); render(); });
       var kb = document.querySelectorAll('[data-lkind]');
       for(i=0;i<kb.length;i++) kb[i].addEventListener('click', function(){ state.loanKind = this.getAttribute('data-lkind'); render(); });
+      /* 비치중 카드의 [제외] — 홈 '바로 빌릴 수 있어요'와 같은 시리즈 단위 제외 */
+      var lex = document.querySelectorAll('[data-ex]');
+      for(i=0;i<lex.length;i++) lex[i].addEventListener('click', function(){ excludeSeries(this.getAttribute('data-ex')); });
     }
     if(state.tab === 'logs'){
       var lgf = document.querySelectorAll('[data-lgf]');
