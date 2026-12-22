@@ -1252,7 +1252,7 @@ window.LibUI = { mount: function(DATA, OV){
       out.push({lib: lib, cap: cap, pickup: pickTotal, need: needTotal, accounts: accts});
     });
     out.sort(function(a, b){
-      if(b.pickup !== a.pickup) return b.pickup - a.pickup;   /* 수령 대기 많은 곳부터 */
+      /* 2026-12-22 두영 님 지시: 수령 대기 건수와 무관하게 다른 영역과 같은 성남위례 → 하남위례 → 위례래미안 순서 고정 */
       return LIBS.indexOf(a.lib) - LIBS.indexOf(b.lib);
     });
     return out;
